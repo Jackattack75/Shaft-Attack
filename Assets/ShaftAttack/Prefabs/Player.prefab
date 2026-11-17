@@ -165,7 +165,7 @@ MonoBehaviour:
   look: {fileID: 0}
   loadout: {fileID: 0}
   pickaxeReach: 3.5
-  pickaxeRadius: 1.25
+  pickaxeRadius: 1.7
   swingInterval: 0.22
   digInset: 0.35
   maxBombs: 2
@@ -756,9 +756,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bca482e4bb76546979cd9fc45a5b0c4b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShaftAttack.DigbyGunHold
-  oneHandOut: 0.62
-  oneHandDown: 0.1
-  oneHandIn: 0.08
+  oneHandOut: 0.5
+  oneHandDown: 0.16
+  oneHandIn: -0.16
   twoHandOut: 0.48
   twoHandDown: 0.12
   twoHandRight: 0.06

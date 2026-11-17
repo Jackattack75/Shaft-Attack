@@ -71,8 +71,8 @@ namespace ShaftAttack
         private Transform[] armProxiesLeft = new Transform[0];
         private bool armsHiddenRight, armsHiddenLeft;
         private static readonly int SlideHash = Animator.StringToHash("Slide");
-        private static readonly string[] RightArm = { "RightUpperArm", "RightLowerArm", "RightHand", "RightIndex1", "RightIndex2", "Half_Elbow.R" };
-        private static readonly string[] LeftArm = { "LeftUpperArm", "LeftLowerArm", "LeftHand", "LeftIndex1", "LeftIndex2", "Half_Elbow.L" };
+        private static readonly string[] RightArm = ArmChain.ArmBones("Right");      // arm, elbow helper, 15 finger bones
+        private static readonly string[] LeftArm = ArmChain.ArmBones("Left");
 
         public bool IsThirdPerson { get { return thirdPerson; } }
 

@@ -61,10 +61,10 @@ namespace ShaftAttack
         public float tracerLength = 5f;
 
         [Header("Hitting rock")]
-        [Tooltip("Size of the bite a bullet takes out of rock or dirt (metres). The pickaxe is 1.25, a bomb 3.6.")]
-        public float digRadius = 0.55f;
-        [Tooltip("How far past the surface the bite is centred.")]
-        public float digInset = 0.1f;
+        [Tooltip("Size of the bite a bullet takes out of rock or dirt (metres). The pickaxe is 1.7, a bomb 3.6. Keep it under 2 (from 2 up a dig is shaped like a bomb crater).")]
+        public float digRadius = 1f;
+        [Tooltip("How far past the surface the bite is centred, along the bullet. Deeper = the hole goes further in. Keep it under a third of Dig Radius, or a bite can stay hidden under the surface.")]
+        public float digInset = 0.3f;
 
         [Header("Kick")]
         [Tooltip("Your aim climbs this much per shot (degrees). Stays where it went, like real recoil.")]

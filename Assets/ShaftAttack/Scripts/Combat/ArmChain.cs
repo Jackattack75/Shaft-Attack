@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ShaftAttack
@@ -5,16 +6,44 @@ namespace ShaftAttack
     /// <summary>
     /// One of Digby's arms, posed from code: two-bone IK (upper arm, forearm) that puts his hand where a gun needs it,
     /// plus the half-joint helper bones (they normally follow by a Blender constraint, which Unity doesn't have) and the
-    /// trigger finger. Used for the first-person arms (GunViewmodel) and for holding guns in third person
-    /// (DigbyGunHold).
+    /// fingers. Used for the first-person arms (GunViewmodel) and for holding guns in third person (DigbyGunHold).
+    /// v7 (11-16): five fingers, three bones each (<Side>Thumb1..3, Index1..3, Middle1..3, Ring1..3, Pinky1..3); a
+    /// HandPose (degrees per joint, + = toward the palm) goes on them with SetHand, GripSolver closes them round a gun.
     /// Call CaptureRest once while the skeleton is still in its rest pose (Awake / Start, before the Animator runs).
     /// </summary>
     public class ArmChain
     {
-        public Transform upper, lower, hand, index1, index2, halfElbow, halfShoulder, grip;
+        public static readonly string[] Digits = { "Thumb", "Index", "Middle", "Ring", "Pinky" };
 
-        private Quaternion upperRest, lowerRest, handRest, index1Rest, index2Rest, halfElbowRest, halfShoulderRest;
-        private Vector3 curl1 = Vector3.right, curl2 = Vector3.right;      // local axes: + angle = curl toward the palm
+        /// <summary>The 15 finger bone names of one hand ("Right" / "Left").</summary>
+        public static string[] FingerBones(string side)
+        {
+            List<string> l = new List<string>();
+            foreach (string d in Digits)
+                for (int k = 1; k <= 3; k++) l.Add(side + d + k);
+            return l.ToArray();
+        }
+
+        /// <summary>Every bone that moves one arm's skin: the arm, its helper and the fingers.</summary>
+        public static string[] ArmBones(string side)
+        {
+            string k = side.Substring(0, 1);
+            List<string> l = new List<string> { side + "UpperArm", side + "LowerArm", side + "Hand", "Half_Elbow." + k };
+            l.AddRange(FingerBones(side));
+            return l.ToArray();
+        }
+
+        public Transform upper, lower, hand, halfElbow, halfShoulder, grip;
+        public readonly Transform[,] finger = new Transform[5, 3];
+        /// <summary>v6 names kept for old code: the index finger's first two bones.</summary>
+        public Transform index1 { get { return finger[1, 0]; } }
+        public Transform index2 { get { return finger[1, 1]; } }
+
+        private Quaternion upperRest, lowerRest, handRest, halfElbowRest, halfShoulderRest;
+        private readonly Quaternion[,] fingerRest = new Quaternion[5, 3];
+        private readonly Vector3[,] curlAxis = new Vector3[5, 3];     // local axis: + angle = curl toward the palm
+        private Vector3 thumbInAxis = Vector3.forward;                  // Thumb1 local axis: + = toward the fingers
+        private readonly float[] tipLength = new float[5];              // end joint -> fingertip (local, unscaled)
         private bool ready;
 
         /// <summary>side = "Right" or "Left"; gripName = the bone in that fist ("Pickaxe" right, "LeftGrip" left).</summary>
@@ -25,15 +54,18 @@ namespace ShaftAttack
             a.upper = Deep(root, side + "UpperArm");
             a.lower = Deep(root, side + "LowerArm");
             a.hand = Deep(root, side + "Hand");
-            a.index1 = Deep(root, side + "Index1");
-            a.index2 = Deep(root, side + "Index2");
+            for (int d = 0; d < 5; d++)
+                for (int j = 0; j < 3; j++)
+                    a.finger[d, j] = Deep(root, side + Digits[d] + (j + 1));
             a.halfElbow = Deep(root, "Half_Elbow." + k);
             a.halfShoulder = Deep(root, "Half_Shoulder." + k);
             a.grip = gripName != null ? Deep(root, gripName) : null;
             return a.upper != null && a.lower != null && a.hand != null ? a : null;
         }
 
-        public bool HasFinger { get { return index1 != null && index2 != null; } }
+        public bool HasDigit(int d) { return finger[d, 0] != null && finger[d, 1] != null && finger[d, 2] != null; }
+        public bool HasFinger { get { return HasDigit(HandPose.Index); } }
+        public bool HasHand { get { return HasDigit(0) && HasDigit(1) && HasDigit(2) && HasDigit(3) && HasDigit(4); } }
         public float Reach { get { return Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position); } }
 
         public void CaptureRest()
@@ -43,33 +75,50 @@ namespace ShaftAttack
             handRest = hand.localRotation;
             if (halfElbow != null) halfElbowRest = halfElbow.localRotation;
             if (halfShoulder != null) halfShoulderRest = halfShoulder.localRotation;
-            if (HasFinger)
+            // which way is "curl"? The way that brings the fingertip toward the palm (the grip point is in the palm)
+            Vector3 palm = grip != null ? grip.position : hand.position;
+            for (int d = 0; d < 5; d++)
             {
-                index1Rest = index1.localRotation;
-                index2Rest = index2.localRotation;
-                // which way is "curl"? The way that brings the fingertip toward the palm (the grip point is in the palm)
-                Vector3 palm = grip != null ? grip.position : hand.position;
-                curl1 = CurlAxis(index1, index2, palm);
-                curl2 = CurlAxis(index2, null, palm);
+                if (!HasDigit(d)) continue;
+                for (int j = 0; j < 3; j++) fingerRest[d, j] = finger[d, j].localRotation;
+                tipLength[d] = 0.8f * finger[d, 2].localPosition.magnitude;
+                for (int j = 0; j < 3; j++) curlAxis[d, j] = CurlAxis(d, j, palm);
+            }
+            if (HasDigit(HandPose.Thumb) && HasDigit(HandPose.Index))
+            {
+                // thumb "in": the turn of Thumb1 about its local Z that brings the thumb tip toward the index knuckle
+                Transform t1 = finger[0, 0];
+                Vector3 target = finger[1, 0].position;
+                Quaternion keep = t1.localRotation;
+                t1.localRotation = keep * Quaternion.AngleAxis(20f, Vector3.forward);
+                float plus = Vector3.Distance(Joint(0, 3), target);
+                t1.localRotation = keep * Quaternion.AngleAxis(-20f, Vector3.forward);
+                float minus = Vector3.Distance(Joint(0, 3), target);
+                t1.localRotation = keep;
+                thumbInAxis = plus < minus ? Vector3.forward : Vector3.back;
             }
             ready = true;
         }
 
-        private static Vector3 Tip(Transform finger, Transform child)
+        private Vector3 CurlAxis(int d, int j, Vector3 palm)
         {
-            if (child != null) return child.position + (child.position - finger.position).normalized * 0.04f * finger.lossyScale.x;
-            return finger.position + finger.up * 0.05f * finger.lossyScale.x;
+            Transform b = finger[d, j];
+            Quaternion keep = b.localRotation;
+            b.localRotation = keep * Quaternion.AngleAxis(20f, Vector3.right);
+            float plus = Vector3.Distance(Joint(d, 3), palm);
+            b.localRotation = keep * Quaternion.AngleAxis(-20f, Vector3.right);
+            float minus = Vector3.Distance(Joint(d, 3), palm);
+            b.localRotation = keep;
+            return plus < minus ? Vector3.right : Vector3.left;
         }
 
-        private static Vector3 CurlAxis(Transform finger, Transform child, Vector3 palm)
+        /// <summary>Joint k of finger d in the world: 0 knuckle, 1 middle joint, 2 end joint, 3 fingertip.</summary>
+        public Vector3 Joint(int d, int k)
         {
-            Quaternion keep = finger.localRotation;
-            finger.localRotation = keep * Quaternion.AngleAxis(20f, Vector3.right);
-            float plus = Vector3.Distance(Tip(finger, child), palm);
-            finger.localRotation = keep * Quaternion.AngleAxis(-20f, Vector3.right);
-            float minus = Vector3.Distance(Tip(finger, child), palm);
-            finger.localRotation = keep;
-            return plus < minus ? Vector3.right : Vector3.left;
+            if (k < 3) return finger[d, k].position;
+            Transform e = finger[d, 2], m = finger[d, 1];
+            Vector3 dir = (e.position - m.position).normalized;
+            return e.position + dir * tipLength[d] * e.lossyScale.x;
         }
 
         /// <summary>Put the arm back in its rest pose (no Animator on it).</summary>
@@ -79,12 +128,40 @@ namespace ShaftAttack
             upper.localRotation = upperRest;
             lower.localRotation = lowerRest;
             hand.localRotation = handRest;
-            if (HasFinger)
-            {
-                index1.localRotation = index1Rest;
-                index2.localRotation = index2Rest;
-            }
+            for (int d = 0; d < 5; d++)
+                if (HasDigit(d))
+                    for (int j = 0; j < 3; j++) finger[d, j].localRotation = fingerRest[d, j];
             UpdateHelpers();
+        }
+
+        /// <summary>One finger: curl per joint (degrees from the modelled glove, + toward the palm); thumbIn only for
+        /// the thumb.</summary>
+        public void SetDigit(int d, Vector3 curl, float thumbIn)
+        {
+            if (!ready || !HasDigit(d)) return;
+            for (int j = 0; j < 3; j++)
+            {
+                Quaternion q = fingerRest[d, j];
+                if (d == HandPose.Thumb && j == 0) q = q * Quaternion.AngleAxis(thumbIn, thumbInAxis);
+                finger[d, j].localRotation = q * Quaternion.AngleAxis(curl[j], curlAxis[d, j]);
+            }
+        }
+
+        /// <summary>The whole hand; weight blends from whatever the fingers are doing now (e.g. the Animator's pose).</summary>
+        public void SetHand(HandPose p, float weight)
+        {
+            if (!ready || p == null || weight <= 0f) return;
+            for (int d = 0; d < 5; d++)
+            {
+                if (!HasDigit(d)) continue;
+                for (int j = 0; j < 3; j++)
+                {
+                    Quaternion q = fingerRest[d, j];
+                    if (d == HandPose.Thumb && j == 0) q = q * Quaternion.AngleAxis(p.thumbIn, thumbInAxis);
+                    q = q * Quaternion.AngleAxis(p.curl[d][j], curlAxis[d, j]);
+                    finger[d, j].localRotation = weight >= 1f ? q : Quaternion.Slerp(finger[d, j].localRotation, q, weight);
+                }
+            }
         }
 
         /// <summary>Where the hand bone has to be so its grip bone ends up at (gripPos, gripRot).</summary>
@@ -166,13 +243,13 @@ namespace ShaftAttack
                 halfShoulder.localRotation = halfShoulderRest * Quaternion.Slerp(Quaternion.identity, Quaternion.Inverse(upperRest) * upper.localRotation, 0.5f);
         }
 
-        /// <summary>Trigger finger: knuckle and middle joint in degrees from the modelled shape (+ straighter, - curled).
-        /// weight blends from the current pose.</summary>
+        /// <summary>v6 trigger finger (kept for old code): knuckle and middle joint in degrees from the modelled shape
+        /// (+ straighter, - curled).</summary>
         public void SetFinger(float knuckle, float middle, float weight)
         {
             if (!ready || !HasFinger || weight <= 0f) return;
-            Quaternion a = index1Rest * Quaternion.AngleAxis(-knuckle, curl1);
-            Quaternion b = index2Rest * Quaternion.AngleAxis(-middle, curl2);
+            Quaternion a = fingerRest[1, 0] * Quaternion.AngleAxis(-knuckle, curlAxis[1, 0]);
+            Quaternion b = fingerRest[1, 1] * Quaternion.AngleAxis(-middle, curlAxis[1, 1]);
             index1.localRotation = weight >= 1f ? a : Quaternion.Slerp(index1.localRotation, a, weight);
             index2.localRotation = weight >= 1f ? b : Quaternion.Slerp(index2.localRotation, b, weight);
         }

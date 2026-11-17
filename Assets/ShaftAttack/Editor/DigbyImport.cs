@@ -50,8 +50,9 @@ namespace ShaftAttack.EditorTools
     /// Digby.fbx is rigged (Generic) with the clips Idle, Walk, Run, Jump, JumpStart, JumpRise / JumpAir / JumpFall,
     /// JumpLand, WallJumpL / WallJumpR and the player's Sprint (10 m/s), Slide, Dash, Slam, SlamLand, PickHit, PickMiss,
     /// Throw; bones Eye and SlideCam mark where the first-person camera goes; his pickaxe (PickaxeMesh) rides on the
-    /// Pickaxe bone in his right fist and is stowed on the PickaxeBack bone by DigbyPickaxe. v6 (11-12): trigger fingers
-    /// (Left/RightIndex1, Index2) and LeftGrip (the left fist's grip point, for two-handed guns).
+    /// Pickaxe bone in his right fist and is stowed on the PickaxeBack bone by DigbyPickaxe. v6 (11-12): LeftGrip (the left
+    /// fist's grip point, for two-handed guns). v7 (11-16): five fingers, three bones each (<Side>Thumb1..3, Index1..3,
+    /// Middle1..3, Ring1..3, Pinky1..3); every clip keys a hand pose.
     /// Builds the two URP Lit materials (Digby_Base, and Digby_Team for the helmet), Digby.controller
     /// (only if it doesn't exist yet, so hand edits survive) and Digby.prefab whenever the files are
     /// imported. "Shaft Attack/Rebuild Digby" redoes it by hand; "Rebuild Digby Animator" also remakes
@@ -73,10 +74,18 @@ namespace ShaftAttack.EditorTools
         public const string PlayerPrefabPath = "Assets/ShaftAttack/Prefabs/Player.prefab";
         private static readonly string[] Loops = { "Idle", "Walk", "Run", "JumpAir", "JumpRise", "JumpFall", "Sprint", "Slide", "Slam" };
         // bones each arm layer of the animator may move (v5): the pickaxe swing and the bomb throw play over the legs
-        private static readonly string[] RightArmBones = { "Chest", "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
-                                                           "Half_Shoulder.R", "Half_Elbow.R", "Pickaxe", "RightIndex1", "RightIndex2" };
-        private static readonly string[] LeftArmBones = { "Chest", "LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
-                                                          "Half_Shoulder.L", "Half_Elbow.L", "LeftIndex1", "LeftIndex2", "LeftGrip" };
+        // v7 (11-16): plus that hand's 15 finger bones (the pickaxe grip and the bomb grip are keyed in those clips)
+        private static readonly string[] RightArmBones = WithFingers("Right", "Chest", "RightShoulder", "RightUpperArm", "RightLowerArm",
+                                                                     "RightHand", "Half_Shoulder.R", "Half_Elbow.R", "Pickaxe");
+        private static readonly string[] LeftArmBones = WithFingers("Left", "Chest", "LeftShoulder", "LeftUpperArm", "LeftLowerArm",
+                                                                    "LeftHand", "Half_Shoulder.L", "Half_Elbow.L", "LeftGrip");
+
+        private static string[] WithFingers(string side, params string[] bones)
+        {
+            var l = new System.Collections.Generic.List<string>(bones);
+            l.AddRange(ShaftAttack.ArmChain.FingerBones(side));
+            return l.ToArray();
+        }
 
         private bool Mine
         {

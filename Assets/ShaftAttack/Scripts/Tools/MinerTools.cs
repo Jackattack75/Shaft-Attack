@@ -25,8 +25,8 @@ namespace ShaftAttack
 
         [Header("Pickaxe (hold left mouse)")]
         public float pickaxeReach = 3.5f;
-        [Tooltip("Radius of each bite. 1.25 = a 2.5 m wide hole per swing.")]
-        public float pickaxeRadius = 1.25f;
+        [Tooltip("Radius of each bite. 1.7 = a hole about 3 m wide per swing. Keep it under 2: from 2 up a dig is shaped like a bomb crater.")]
+        public float pickaxeRadius = 1.7f;
         [Tooltip("Seconds between swings while held.")]
         public float swingInterval = 0.22f;
         [Tooltip("How far past the surface the bite is centred. Deeper = tunnels faster.")]

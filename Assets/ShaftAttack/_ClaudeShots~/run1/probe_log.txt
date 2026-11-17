@@ -1,0 +1,117 @@
+probe7 start 09:00:28
+steps 127 | player Player hold True vm True tpv True | t 0.203
+0.502 info start | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 inHand - vm False trig 0.00 | dt 5ms pos 32.000,28.509,14.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.432,0.849,0.263 / -0.432,0.849,0.263 | twoHandTurn 40
+0.555 view behind
+0.804 info tp | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00 | dt 6ms pos 32.000,28.509,14.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.440,0.946,0.215 / -0.440,0.946,0.215 | twoHandTurn 40
+0.855 shot shot_00_env_side.png | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+0.923 shot shot_01_holsters_side.png | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+0.953 shot shot_02_holsters_back.png | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.005 shot shot_03_holsters_q.png | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.050 shot shot_04_holsters_bq.png | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.250 slot 2
+1.270 shot shot_05_d1_q.png | slot 2 Rifle draw 0.06 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.300 shot shot_06_d2_q.png | slot 2 Rifle draw 0.14 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.330 shot shot_07_d3_q.png | slot 2 Rifle draw 0.23 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.360 shot shot_08_d4_q.png | slot 2 Rifle draw 0.31 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.390 shot shot_09_d5_q.png | slot 2 Rifle draw 0.40 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+1.420 shot shot_10_d6_q.png | slot 2 Rifle draw 0.49 | Running v 0.0 vy -3.0 G | TP hold 0.01 left 0.00 inHand Rifle vm False trig 0.00
+1.451 shot shot_11_d7_q.png | slot 2 Rifle draw 0.57 | Running v 0.0 vy -3.0 G | TP hold 0.13 left 0.00 inHand Rifle vm False trig 0.00
+1.480 shot shot_12_d8_q.png | slot 2 Rifle draw 0.66 | Running v 0.0 vy -3.0 G | TP hold 0.32 left 0.00 inHand Rifle vm False trig 0.00
+1.520 shot shot_13_d9_q.png | slot 2 Rifle draw 0.77 | Running v 0.0 vy -3.0 G | TP hold 0.63 left 0.04 inHand Rifle vm False trig 0.00
+2.204 info rifle | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00 | dt 5ms pos 32.000,28.509,14.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | R grip err 0.0cm | L fore err 17.5cm | grip from hips (R,U,F) 0.224,0.251,0.382 | shoulders 0.347,1.149,-0.254 / -0.347,1.146,0.332 | twoHandTurn 40
+2.251 fingers rifle | DigbyGunHold.rightGrip[Rifle] in 35 T(35,75,85) I(-4,-4,-2) M(95,110,90) R(24,29,22) P(18,22,16) ;; DigbyGunHold.leftGrip[Rifle] in 35 T(35,75,85) I(95,110,90) M(95,110,90) R(95,110,90) P(95,110,90) ;; 
+2.300 clip rifle_stand | R.up 30/7.5cm  R.fore 103/7.7cm  R.hand 59/5.2cm  L.up 54/6.6cm  L.fore 105/7.5cm  L.hand 75/7.2cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.404 shot shot_14_rifle_side.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.453 shot shot_15_rifle_front.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.501 shot shot_16_rifle_q.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.552 shot shot_17_rifle_ql.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.603 shot shot_18_rifle_top.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.654 shot shot_19_rifle_back.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.702 shot shot_20_rifle_hand.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.752 shot shot_21_rifle_handin.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.803 shot shot_22_rifle_lhand.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+2.852 shot shot_23_rifle_low.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+3.200 shot shot_24_up_side.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+3.253 clip up | R.up 20/5.4cm  R.fore 76/7.9cm  R.hand 107/7.0cm  L.up 53/7.4cm  L.fore 115/7.8cm  L.hand 165/7.6cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+3.504 shot shot_25_down_side.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+3.554 clip down | R.up 31/4.4cm  R.fore 76/6.7cm  R.hand 150/7.8cm  L.up 69/5.2cm  L.fore 127/7.4cm  L.hand 129/7.7cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+3.858 keys W
+4.301 shot shot_26_run1_side.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+4.505 shot shot_27_run2_side.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+4.703 shot shot_28_run3_q.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+4.907 shot shot_29_run4_front.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+5.106 cliptrack run_rifle (164 ticks) | max R.up 47/7.9cm@4.24  R.fore 142/8.0cm@5.01  R.hand 415/8.0cm@4.89  L.up 71/8.0cm@4.65  L.fore 121/8.0cm@4.61  L.hand 365/8.0cm@3.90  gun.torso 0/0.0cm@0.00  gun.legs 0/0.0cm@0.00  
+5.154 keys none
+5.450 keys D
+5.900 shot shot_30_strafeR_q.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+6.003 keys A
+6.504 shot shot_31_strafeL_ql.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+6.601 cliptrack strafe_rifle (170 ticks) | max R.up 73/7.9cm@6.11  R.fore 103/7.9cm@6.17  R.hand 378/8.0cm@6.04  L.up 78/7.9cm@5.43  L.fore 174/7.9cm@6.48  L.hand 373/7.9cm@5.43  gun.torso 0/0.0cm@0.00  gun.legs 0/0.0cm@0.00  
+6.653 keys none
+6.902 tap Space
+7.104 shot shot_32_jump1_side.png | slot 2 Rifle draw 1.00 | Airborne v 0.0 vy 3.7 air | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+7.204 shot shot_33_jump2_q.png | slot 2 Rifle draw 1.00 | Airborne v 0.0 vy 0.3 air | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+7.903 clip after_jump | R.up 36/7.9cm  R.fore 78/7.3cm  R.hand 240/7.8cm  L.up 36/7.3cm  L.fore 71/7.2cm  L.hand 83/7.2cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 0.00
+8.102 keys LMB
+8.253 shot shot_34_fire_hand.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 1.00
+8.303 info firing | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 1.00 | dt 4ms pos 32.016,27.918,19.170 yaw 0 layer Default legYaw 0 | handScale 1.125 | R grip err 0.0cm | L fore err 17.2cm | grip from hips (R,U,F) 0.233,0.248,0.363 | shoulders 0.365,1.129,-0.246 / -0.335,1.129,0.325 | twoHandTurn 40
+8.353 shot shot_35_fire2_handin.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 1.00 inHand Rifle vm False trig 1.00
+8.454 keys none
+9.050 slot 1
+9.080 shot shot_36_p1_q.png | slot 1 Pistol draw 0.12 | Running v 0.0 vy -3.0 G | TP hold 0.73 left 0.70 inHand Rifle vm False trig 0.00
+9.110 shot shot_37_p2_q.png | slot 1 Pistol draw 0.24 | Running v 0.0 vy -3.0 G | TP hold 0.23 left 0.40 inHand Rifle vm False trig 0.00
+9.140 shot shot_38_p3_q.png | slot 1 Pistol draw 0.36 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.10 inHand - vm False trig 0.00
+9.170 shot shot_39_p4_q.png | slot 1 Pistol draw 0.48 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+9.200 shot shot_40_p5_q.png | slot 1 Pistol draw 0.60 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
+9.230 shot shot_41_p6_q.png | slot 1 Pistol draw 0.72 | Running v 0.0 vy -3.0 G | TP hold 0.12 left 0.00 inHand Pistol vm False trig 0.00
+9.260 shot shot_42_p7_q.png | slot 1 Pistol draw 0.84 | Running v 0.0 vy -3.0 G | TP hold 0.58 left 0.00 inHand Pistol vm False trig 0.00
+9.290 shot shot_43_p8_q.png | slot 1 Pistol draw 0.96 | Running v 0.0 vy -3.0 G | TP hold 0.97 left 0.00 inHand Pistol vm False trig 0.00
+9.320 shot shot_44_p9_q.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+9.802 info pistol | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00 | dt 4ms pos 32.016,27.918,19.170 yaw 0 layer Default legYaw 0 | handScale 1.125 | R grip err 0.0cm | grip from hips (R,U,F) 0.357,0.515,0.743 | shoulders 0.442,1.128,0.036 / -0.461,1.127,0.054 | twoHandTurn 40
+9.852 fingers pistol | DigbyGunHold.rightGrip[Rifle] in 35 T(35,75,85) I(-4,-4,-2) M(95,110,90) R(24,29,22) P(18,22,16) ;; DigbyGunHold.rightGrip[Pistol] in 35 T(35,75,85) I(-6,-6,-4) M(95,110,90) R(22,26,20) P(18,22,16) ;; DigbyGunHold.leftGrip[Rifle] in 35 T(35,75,85) I(95,110,90) M(95,110,90) R(95,110,90) P(95,110,90) ;; 
+9.902 clip pistol_stand | R.up 36/5.7cm  R.fore 0/0.0cm  R.hand 0/0.0cm  L.up 2/0.5cm  L.fore 0/0.0cm  L.hand 0/0.0cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+10.002 shot shot_45_pistol_side.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+10.051 shot shot_46_pistol_q.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+10.102 shot shot_47_pistol_front.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+10.153 shot shot_48_pistol_hand.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+10.204 shot shot_49_pistol_handin.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+10.455 keys W
+10.904 shot shot_50_prun_side.png | slot 1 Pistol draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
+11.204 cliptrack run_pistol (128 ticks) | max R.up 67/7.9cm@10.72  R.fore 114/7.9cm@10.89  R.hand 325/8.0cm@11.10  L.up 5/1.5cm@11.20  L.fore 47/6.0cm@11.12  L.hand 16/5.4cm@11.16  gun.torso 0/0.0cm@0.00  gun.legs 0/0.0cm@0.00  
+11.253 keys none
+11.502 view fp
+11.903 shot shot_51_fp_pistol.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
+11.951 shot shot_52_fp_pistol_vm.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
+12.003 shot shot_53_fp_pistol_vmin.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
+12.051 shot shot_54_fp_pistol_vmtop.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
+12.103 fingers fp | DigbyGunHold.rightGrip[Rifle] in 35 T(35,75,85) I(-4,-4,-2) M(95,110,90) R(24,29,22) P(18,22,16) ;; DigbyGunHold.rightGrip[Pistol] in 35 T(35,75,85) I(-6,-6,-4) M(95,110,90) R(22,26,20) P(18,22,16) ;; DigbyGunHold.leftGrip[Rifle] in 35 T(35,75,85) I(95,110,90) M(95,110,90) R(95,110,90) P(95,110,90) ;; GunViewmodel.rightGrip[Pistol (first person)] in 35 T(35,75,85) I(-6,-6,-4) M(95,110,90) R(22,26,20) P(18,22,16) ;; 
+12.203 keys LMB
+12.350 shot shot_55_fp_pfire.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.09
+12.402 shot shot_56_fp_pfire_vm.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
+12.503 keys none
+12.850 slot 2
+12.870 shot shot_57_sw1.png | slot 2 Rifle draw 0.06 | Running v 0.0 vy -3.0 G | FP hold 0.93 left 0.00 inHand Pistol vm True trig 0.00
+12.900 shot shot_58_sw2.png | slot 2 Rifle draw 0.14 | Running v 0.0 vy -3.0 G | FP hold 0.64 left 0.00 inHand Pistol vm True trig 0.00
+12.930 shot shot_59_sw3.png | slot 2 Rifle draw 0.23 | Running v 0.0 vy -3.0 G | FP hold 0.28 left 0.00 inHand Pistol vm True trig 0.00
+12.960 shot shot_60_sw4.png | slot 2 Rifle draw 0.31 | Running v 0.0 vy -3.0 G | FP hold 0.03 left 0.00 inHand Pistol vm True trig 0.00
+12.990 shot shot_61_sw5.png | slot 2 Rifle draw 0.40 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 inHand - vm True trig 0.00
+13.020 shot shot_62_sw6.png | slot 2 Rifle draw 0.49 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 inHand - vm True trig 0.00
+13.050 shot shot_63_sw7.png | slot 2 Rifle draw 0.57 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 inHand - vm True trig 0.00
+13.080 shot shot_64_sw8.png | slot 2 Rifle draw 0.66 | Running v 0.0 vy -3.0 G | FP hold 0.01 left 0.00 inHand Rifle vm True trig 0.00
+13.110 shot shot_65_sw9.png | slot 2 Rifle draw 0.74 | Running v 0.0 vy -3.0 G | FP hold 0.19 left 0.00 inHand Rifle vm True trig 0.00
+13.140 shot shot_66_sw10.png | slot 2 Rifle draw 0.83 | Running v 0.0 vy -3.0 G | FP hold 0.53 left 0.00 inHand Rifle vm True trig 0.00
+13.600 shot shot_67_fp_rifle.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+13.654 shot shot_68_fp_rifle_vm.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+13.700 shot shot_69_fp_rifle_vmin.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+13.751 shot shot_70_fp_rifle_vmtop.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+13.803 fingers fp2 | DigbyGunHold.rightGrip[Rifle] in 35 T(35,75,85) I(-4,-4,-2) M(95,110,90) R(24,29,22) P(18,22,16) ;; DigbyGunHold.rightGrip[Pistol] in 35 T(35,75,85) I(-6,-6,-4) M(95,110,90) R(22,26,20) P(18,22,16) ;; DigbyGunHold.leftGrip[Rifle] in 35 T(35,75,85) I(95,110,90) M(95,110,90) R(95,110,90) P(95,110,90) ;; GunViewmodel.rightGrip[Pistol (first person)] in 35 T(35,75,85) I(-6,-6,-4) M(95,110,90) R(22,26,20) P(18,22,16) ;; GunViewmodel.rightGrip[Rifle (first person)] in 35 T(35,75,85) I(-4,-4,-2) M(95,110,90) R(24,29,22) P(18,22,16) ;; GunViewmodel.leftGrip[Rifle (first person)] in 35 T(35,75,85) I(32,38,28) M(95,110,90) R(24,29,22) P(18,22,16) ;; 
+13.903 keys W
+14.201 shot shot_71_fp_run1.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+14.300 shot shot_72_fp_run2.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+14.403 shot shot_73_fp_run3.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+14.502 keys none
+14.701 tap Space
+14.900 shot shot_74_fp_jump.png | slot 2 Rifle draw 1.00 | Airborne v 0.0 vy 3.8 air | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+15.500 shot shot_75_fp_land.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00
+15.802 info end | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 1.00 inHand Rifle vm True trig 0.00 | dt 5ms pos 32.825,27.713,30.242 yaw 0 layer Default legYaw 0 | handScale 1.125 | R grip err 0.0cm | L fore err 0.0cm | grip from hips (R,U,F) 0.173,0.211,0.295 | shoulders 0.425,0.998,-0.141 / -0.253,1.001,0.431 | twoHandTurn 40
+finish: done

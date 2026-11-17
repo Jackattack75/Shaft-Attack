@@ -14,7 +14,11 @@ namespace ShaftAttack
     ///    the camera (GunDefinition.viewOffset / viewEuler, plus sway, bob, recoil and the draw when you switch), then
     ///    the arms reach for it: right hand on the Grip, left hand on the Foregrip for two-handed guns (two-bone IK).
     ///    So any gun model with those markers is held right, nothing to animate.
-    ///  - The trigger finger squeezes with every shot and the gun's Trigger part goes back with it.
+    ///  - v7 (11-16): his five fingers close round the grip and the front grip (GripSolver, once per gun) and the index
+    ///    finger rests on the trigger and squeezes it with every shot; the gun's Trigger part goes back with it.
+    ///  - Switching from one gun to another, the old one drops out of view first, then the new one comes up.
+    ///  - It moves with you: a bob in step with your feet, a dip when you land, a lift when you jump, a tilt in a slide
+    ///    and when you strafe.
     ///  - Hidden while the pickaxe is out (your body's arms do the digging, as before) and in third person.
     ///    During a bomb throw the left hand lets go of a two-handed gun (your body's left arm throws).
     /// Sits on the Player.
@@ -47,12 +51,32 @@ namespace ShaftAttack
         public float swayTurn = 0.8f;
         [Tooltip("Most mouse movement the sway follows (units).")]
         public float maxSway = 7f;
-        [Tooltip("Up-and-down bob while running (metres).")]
+        [Tooltip("(old, unused since 11-16: see Step Bob)")]
         public float bob = 0.009f;
         [Tooltip("Bob cycles per metre run.")]
         public float bobRate = 0.16f;
         [Tooltip("How far below the view the gun starts when you pull it out (metres).")]
         public float drawDrop = 0.32f;
+
+        [Header("Moving with you (11-16)")]
+        [Tooltip("Up-and-down bob in step with your feet at full speed (metres)...")]
+        public float stepBob = 0.016f;
+        [Tooltip("...side to side (metres)...")]
+        public float stepSway = 0.011f;
+        [Tooltip("...and a little roll with each step (degrees).")]
+        public float stepRoll = 1.2f;
+        [Tooltip("Landing pushes the gun down by this much per m/s of fall (metres, at most Land Max).")]
+        public float landKick = 0.004f;
+        public float landMax = 0.07f;
+        [Tooltip("In the air the gun floats up with upward speed and sinks falling (metres per m/s, at most 3 cm).")]
+        public float airFloat = 0.0025f;
+        [Tooltip("In a slide the gun drops (metres) and rolls (degrees).")]
+        public float slideDrop = 0.035f;
+        public float slideRoll = 7f;
+        [Tooltip("Strafing rolls the gun (degrees per m/s sideways, at most 5).")]
+        public float strafeRoll = 0.3f;
+        [Tooltip("Switching gun to gun: share of the switch spent lowering the old gun out of view.")]
+        public float lowerShare = 0.4f;
 
         public bool Showing { get; private set; }
 
@@ -72,6 +96,8 @@ namespace ShaftAttack
         private ArmChain right, left;
         private Vector3 leftScale = Vector3.one;
         private readonly Dictionary<GunDefinition, GunModel> models = new Dictionary<GunDefinition, GunModel>();
+        private readonly Dictionary<GunModel, HandPose> rightGrip = new Dictionary<GunModel, HandPose>();
+        private readonly Dictionary<GunModel, HandPose> leftGrip = new Dictionary<GunModel, HandPose>();
         private GunModel shown;
         private GunDefinition shownGun;
         private Vector2 swayNow;
@@ -79,7 +105,11 @@ namespace ShaftAttack
         private float bobWeight;
         private float kickBack;
         private float kickUp;
-        private float leftHold = 1f;
+        private float leftHold;
+        private bool wasGrounded = true;
+        private float lastVy;
+        private float landPos, landVel;
+        private float airNow, rollNow, slideNow;
 
         private void Start()
         {
@@ -175,8 +205,8 @@ namespace ShaftAttack
             Mesh mesh = smr.sharedMesh;
             if (mesh == null || !mesh.isReadable) return;
             Transform[] bones = smr.bones;
-            HashSet<int> armR = Indices(bones, "RightUpperArm", "RightLowerArm", "RightHand", "RightIndex1", "RightIndex2", "Half_Elbow.R");
-            HashSet<int> armL = Indices(bones, "LeftUpperArm", "LeftLowerArm", "LeftHand", "LeftIndex1", "LeftIndex2", "Half_Elbow.L");
+            HashSet<int> armR = Indices(bones, ArmChain.ArmBones("Right"));          // v7: the fingers too
+            HashSet<int> armL = Indices(bones, ArmChain.ArmBones("Left"));
             int upR = System.Array.IndexOf(bones, right.upper), upL = System.Array.IndexOf(bones, left.upper);
             if (upR < 0 || upL < 0) return;
             Matrix4x4[] bind = mesh.bindposes;
@@ -297,18 +327,27 @@ namespace ShaftAttack
             float dt = Time.deltaTime;
             bool fp = thirdPerson == null || !thirdPerson.IsThirdPerson;
 
-            // which gun, and how far up: the new one comes up over its draw time; switching to the pickaxe, the old
-            // one goes down first
-            GunDefinition gun = loadout.CurrentGun;
+            // which gun, and how far up: the new one comes up over its draw time; switching gun to gun the old one goes
+            // down out of view first; switching to the pickaxe the old one goes down
+            GunDefinition cur = loadout.CurrentGun;
+            GunDefinition prev = loadout.GunIn(loadout.PreviousSlot);
+            float p = loadout.DrawProgress;
+            GunDefinition gun;
             float raise;
-            if (gun != null)
+            if (cur != null && prev != null && prev != cur)
             {
-                raise = loadout.DrawProgress;
+                if (p < lowerShare) { gun = prev; raise = 1f - p / lowerShare; }
+                else { gun = cur; raise = (p - lowerShare) / (1f - lowerShare); }
+            }
+            else if (cur != null)
+            {
+                gun = cur;
+                raise = p;
             }
             else
             {
-                gun = loadout.GunIn(loadout.PreviousSlot);
-                raise = 1f - loadout.DrawProgress;
+                gun = prev;
+                raise = 1f - p;
             }
             GunModel m = gun != null && raise > 0f ? ModelFor(gun) : null;
             if (m != shown)
@@ -318,6 +357,7 @@ namespace ShaftAttack
                 shownGun = gun;
                 if (shown != null) shown.SetVisible(true);
             }
+            MotionUpdate(dt);
             if (shown == null || !fp)
             {
                 Hide();
@@ -333,27 +373,29 @@ namespace ShaftAttack
                 foreach (KeyValuePair<GunDefinition, GunModel> kv in models)
                     if (kv.Value != null && kv.Key.model != null) kv.Value.transform.localScale = kv.Key.model.transform.localScale * armsScale;
                 scaleNow = armsScale;
+                rightGrip.Clear();
+                leftGrip.Clear();
             }
 
             // ---- where the gun goes, in camera space
             Vector2 d = (look == null || look.CursorLocked) ? GameInput.LookDelta : Vector2.zero;
             swayNow = Vector2.Lerp(swayNow, Vector2.ClampMagnitude(d, maxSway), 1f - Mathf.Exp(-9f * dt));
-            float speed = motor != null ? motor.Speed : 0f;
-            bool grounded = motor == null || motor.IsGrounded;
-            bobWeight = Mathf.MoveTowards(bobWeight, grounded && !(motor != null && motor.IsSliding) ? Mathf.Clamp01(speed / 6f) : 0f, 4f * dt);
-            bobPhase += speed * bobRate * dt * Mathf.PI * 2f;
             kickBack = Mathf.Lerp(kickBack, 0f, 1f - Mathf.Exp(-16f * dt));
             kickUp = Mathf.Lerp(kickUp, 0f, 1f - Mathf.Exp(-14f * dt));
             float e = 1f - (1f - raise) * (1f - raise) * (1f - raise);                // ease out
 
+            float bx = Mathf.Sin(bobPhase), by = Mathf.Abs(Mathf.Cos(bobPhase));
             Vector3 pos = shownGun.viewOffset;
             pos += new Vector3(-swayNow.x, -swayNow.y, 0f) * sway;
-            pos += new Vector3(Mathf.Sin(bobPhase) * bob * 0.7f, -Mathf.Abs(Mathf.Cos(bobPhase)) * bob, 0f) * bobWeight;
+            pos += new Vector3(bx * stepSway, -by * stepBob, 0f) * bobWeight;
+            pos += new Vector3(0f, landPos + airNow - slideDrop * slideNow, 0f);
             pos += new Vector3(0f, kickBack * 0.25f, -kickBack);
             pos += new Vector3(0f, -drawDrop * (1f - e), -0.05f * (1f - e));
             Quaternion rot = Quaternion.Euler(shownGun.viewEuler) *
-                             Quaternion.Euler(-kickUp + 32f * (1f - e) + swayNow.y * swayTurn,
-                                              -swayNow.x * swayTurn, 8f * (1f - e) - swayNow.x * swayTurn * 0.6f);
+                             Quaternion.Euler(-kickUp + 32f * (1f - e) + swayNow.y * swayTurn + by * stepRoll * 0.5f * bobWeight,
+                                              -swayNow.x * swayTurn,
+                                              8f * (1f - e) - swayNow.x * swayTurn * 0.6f + rollNow + slideRoll * slideNow +
+                                              bx * stepRoll * bobWeight);
 
             Transform ct = cam.transform;
             shown.transform.rotation = shown.RootFor(ct.rotation * rot);
@@ -367,14 +409,29 @@ namespace ShaftAttack
             right.HandForGrip(shown.grip.position, GunModel.HandOn(shown.grip), out hp, out hr);
             PlaceShoulder(right, rightShoulder, hp);
             right.Solve(hp, hr, ct.TransformDirection(rightElbow), 1f);
-            Vector2 finger = Vector2.Lerp(shownGun.fingerHold, shownGun.fingerPull, trig);
-            right.SetFinger(finger.x, finger.y, 1f);
-            shown.SetTrigger(trig, shownGun.triggerTravel);
+            HandPose g;
+            if (!rightGrip.TryGetValue(shown, out g))
+            {
+                // the first time this gun is in the hand: close the fingers round its grip, index finger on the trigger
+                List<Vector3> tris = GripSolver.TrianglesNear(shown, shown.grip.position, 0.24f * right.hand.lossyScale.x);
+                g = GripSolver.Wrap(right, tris, HandPose.WideOpen(), new[] { true, false, true, true, true });
+                GripSolver.AimIndex(right, g, GripSolver.TriggerPoint(shown));
+                rightGrip[shown] = g;
+            }
+            if (trig > 0f && gun == cur)
+            {
+                HandPose pulled = g.Clone();
+                pulled.curl[HandPose.Index] += DigbyGunHold.TriggerPull(shownGun) * trig;
+                right.SetHand(pulled, 1f);
+            }
+            else
+                right.SetHand(g, 1f);
+            shown.SetTrigger(gun == cur ? trig : 0f, shownGun.triggerTravel);
 
             bool twoHands = shownGun.hands == GunDefinition.Hands.Two && shown.foregrip != null;
             bool throwing = bodyDriver != null && bodyDriver.ThrowActive;
             leftHold = Mathf.MoveTowards(leftHold, twoHands && !throwing ? 1f : 0f, dt / 0.08f);
-            if (leftHold > 0.01f)
+            if (leftHold > 0.01f && shown.foregrip != null)   // a one-handed gun has no foregrip (rifle -> pistol, first draw)
             {
                 left.upper.localScale = leftScale;
                 left.ResetPose();
@@ -385,13 +442,44 @@ namespace ShaftAttack
                 lp += ct.up * (-0.45f * (1f - leftHold)) + ct.forward * (-0.15f * (1f - leftHold));
                 PlaceShoulder(left, leftShoulder, lp);
                 left.Solve(lp, lr, ct.TransformDirection(leftElbow), 1f);
-                left.SetFinger(0f, 0f, 1f);
+                HandPose lg;
+                if (!leftGrip.TryGetValue(shown, out lg) && leftHold >= 0.99f)
+                {
+                    List<Vector3> tris = GripSolver.TrianglesNear(shown, shown.foregrip.position, 0.22f * left.hand.lossyScale.x);
+                    lg = GripSolver.Wrap(left, tris, HandPose.WideOpen(), new[] { true, true, true, true, true });
+                    leftGrip[shown] = lg;
+                }
+                left.SetHand(lg != null ? HandPose.Lerp(HandPose.Open(), lg, leftHold) : HandPose.Open(), 1f);
             }
             else
             {
                 left.upper.localScale = leftScale * 0.0001f;
             }
             if (shooter != null) shooter.SetMuzzle(shown.muzzle, vmCam);
+        }
+
+        /// <summary>Step bob, landing dip, air float, slide and strafe roll, smoothed.</summary>
+        private void MotionUpdate(float dt)
+        {
+            if (motor == null) return;
+            Vector3 vel = motor.Velocity;
+            bool grounded = motor.IsGrounded;
+            float speed = motor.Speed;
+            bobWeight = Mathf.MoveTowards(bobWeight, grounded && !motor.IsSliding ? Mathf.Clamp01(speed / 8f) : 0f, 4f * dt);
+            bobPhase += speed * bobRate * dt * Mathf.PI * 2f;
+            if (grounded && !wasGrounded && lastVy < -2f)
+                landVel -= Mathf.Min(-lastVy * landKick, landMax) * 14f;        // a kick down, the spring brings it back
+            wasGrounded = grounded;
+            lastVy = vel.y;
+            // damped spring for the landing dip (about 0.35 s)
+            landVel += (-180f * landPos - 18f * landVel) * dt;
+            landPos += landVel * dt;
+            landPos = Mathf.Clamp(landPos, -landMax, landMax);
+            float air = grounded ? 0f : Mathf.Clamp(vel.y * airFloat, -0.03f, 0.03f);
+            airNow = Mathf.Lerp(airNow, air, 1f - Mathf.Exp(-8f * dt));
+            float sideways = cam != null ? Vector3.Dot(vel, cam.transform.right) : 0f;
+            rollNow = Mathf.Lerp(rollNow, Mathf.Clamp(-sideways * strafeRoll, -5f, 5f), 1f - Mathf.Exp(-6f * dt));
+            slideNow = Mathf.MoveTowards(slideNow, motor.IsSliding ? 1f : 0f, 6f * dt);
         }
 
         /// <summary>Put the arm's shoulder joint at its spot beside the camera, moved closer if the hand can't reach.</summary>

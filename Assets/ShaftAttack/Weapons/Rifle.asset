@@ -29,8 +29,8 @@ MonoBehaviour:
   tracerColor: {r: 1, g: 0.62, b: 0.24, a: 1}
   tracerWidth: 0.03
   tracerLength: 6
-  digRadius: 0.45
-  digInset: 0.08
+  digRadius: 0.8
+  digInset: 0.25
   aimClimb: 0.32
   aimWander: 0.14
   cameraKick: 0.7

@@ -65,7 +65,7 @@ namespace ShaftAttack.EditorTools
             mi.importAnimation = false;
             mi.animationType = ModelImporterAnimationType.None;
             mi.meshCompression = ModelImporterMeshCompression.Off;
-            mi.isReadable = false;
+            mi.isReadable = true;                       // 11-16: GripSolver reads the triangles round the hands
         }
 
         private void OnPreprocessTexture()
@@ -291,8 +291,8 @@ namespace ShaftAttack.EditorTools
             g.tracerColor = new Color(1f, 0.75f, 0.35f);
             g.tracerWidth = 0.035f;
             g.tracerLength = 4.5f;
-            g.digRadius = 0.55f;
-            g.digInset = 0.1f;
+            g.digRadius = 1f;
+            g.digInset = 0.3f;
             g.aimClimb = 0.6f;
             g.aimWander = 0.15f;
             g.cameraKick = 1.4f;
@@ -324,8 +324,8 @@ namespace ShaftAttack.EditorTools
             g.tracerColor = new Color(1f, 0.62f, 0.24f);
             g.tracerWidth = 0.03f;
             g.tracerLength = 6f;
-            g.digRadius = 0.45f;
-            g.digInset = 0.08f;
+            g.digRadius = 0.8f;
+            g.digInset = 0.25f;
             g.aimClimb = 0.32f;
             g.aimWander = 0.14f;
             g.cameraKick = 0.7f;
