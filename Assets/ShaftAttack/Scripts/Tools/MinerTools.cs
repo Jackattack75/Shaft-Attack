@@ -25,7 +25,7 @@ namespace ShaftAttack
 
         [Header("Pickaxe (hold left mouse)")]
         public float pickaxeReach = 3.5f;
-        [Tooltip("Radius of each bite. 1.7 = a hole about 3 m wide per swing. Keep it under 2: from 2 up a dig is shaped like a bomb crater.")]
+        [Tooltip("Radius of each bite in Topsoil. 1.7 = a hole about 3 m wide per swing; harder rock deeper down takes smaller bites (SmoothTerrain, Harder Rock Deeper). Keep it under 2: from 2 up a dig is shaped like a bomb crater.")]
         public float pickaxeRadius = 1.7f;
         [Tooltip("Seconds between swings while held.")]
         public float swingInterval = 0.22f;
@@ -141,8 +141,10 @@ namespace ShaftAttack
             SmoothTerrain terrain = SmoothTerrain.Instance;
             if (terrain == null || hit.collider.GetComponent<TerrainChunk>() == null) return false;
 
-            Vector3 center = hit.point + aim.forward * digInset;
-            terrain.Dig(center, pickaxeRadius);
+            // harder rock further down takes smaller bites (12-02)
+            float scale = terrain.DigScaleAt(hit.point - hit.normal * 0.1f);
+            Vector3 center = hit.point + aim.forward * (digInset * scale);
+            terrain.Dig(center, terrain.BiteRadius(pickaxeRadius, scale));
 
             if (OnPickaxeHit != null) OnPickaxeHit(hit.point);
             return true;

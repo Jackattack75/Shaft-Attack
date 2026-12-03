@@ -8,8 +8,8 @@ using UnityEngine;
 namespace ShaftAttack.EditorTools
 {
     /// <summary>
-    /// Makes the shader Digby and his pickaxe use: "ShaftAttack/Digby Lit" = Unity's own URP Lit shader with
-    /// one change, NEAR LIGHTS ARE CAPPED.
+    /// Makes the shader Digby, his pickaxe and the guns use: "ShaftAttack/Digby Lit" = Unity's own URP Lit shader
+    /// with two changes, NEAR LIGHTS ARE CAPPED and IT'S DARK UNDERGROUND.
     ///
     /// Why: in first person the player's headlamp sits a hand's width from his own arms, knees and pickaxe.
     /// A lamp that reaches across a cave is dozens of times too bright at that range (brightness goes with
@@ -18,6 +18,9 @@ namespace ShaftAttack.EditorTools
     /// With this shader no point or spot light can put more than LightCap on him, however close it is. He is
     /// lit as if the lamp were about 2 m away: bright, but with his colours and shading intact. Lights that
     /// are further away than that, and the sun, light him exactly as URP Lit does.
+    ///
+    /// Dark underground (12-02): the sky's light and the sun fade out with depth below the ground, the same way as on
+    /// the rock (Shaders/ShaftDark.hlsl, set by SmoothTerrain), so a miner down a cave is lit only by lamps.
     ///
     /// How: it is not a hand-written copy. The text of the installed URP package's Lit.shader is read and a few
     /// lines are added to its forward pass that wrap URP's GetAdditionalLight. So it follows whatever URP
@@ -97,6 +100,28 @@ namespace ShaftAttack.EditorTools
             }
             if (found == 0) { why = "GetAdditionalLight not found in URP's RealtimeLights.hlsl"; return null; }
 
+            // every form of URP's GetMainLight(...) gets a twin whose sunlight fades out underground
+            StringBuilder suns = new StringBuilder();
+            foreach (Match m in Regex.Matches(lights, @"^Light\s+GetMainLight\s*\(([^)]*)\)", RegexOptions.Multiline))
+            {
+                string pars = Regex.Replace(m.Groups[1].Value.Trim(), @"\s+", " ");
+                StringBuilder names = new StringBuilder();
+                string where = null;
+                if (pars.Length > 0)
+                    foreach (string p in pars.Split(','))
+                    {
+                        string decl = p.Trim();
+                        string name = decl.Substring(decl.LastIndexOf(' ') + 1);
+                        if (names.Length > 0) names.Append(", ");
+                        names.Append(name);
+                        if (decl.StartsWith("InputData ")) where = name + ".positionWS";
+                        else if (decl.StartsWith("float3 ") && name == "positionWS") where = name;
+                    }
+                suns.Append("            Light DigbyMainLight(").Append(pars).Append(") { Light l = GetMainLight(").Append(names).Append(");");
+                if (where != null) suns.Append(" l.color *= ShaftSun(").Append(where).Append(");");
+                suns.Append(" return l; }\n");
+            }
+
             const string title = "Shader \"" + UrpLit + "\"";
             const string include = "#include \"" + Urp + "Shaders/LitForwardPass.hlsl\"";
             if (Count(lit, title) != 1 || Count(lit, include) != 1)
@@ -116,11 +141,22 @@ namespace ShaftAttack.EditorTools
                 "            }\n" +
                 twins +
                 "            #define GetAdditionalLight DigbyAdditionalLight\n" +
+                "            // ---- Shaft Attack: dark underground, the sky's light and the sun fade out with depth (12-02) ----\n" +
+                "            #include \"Assets/ShaftAttack/Shaders/ShaftDark.hlsl\"\n" +
+                suns +
+                (suns.Length > 0 ? "            #define GetMainLight DigbyMainLight\n" : "") +
+                "            #include \"" + Urp + "ShaderLibrary/Lighting.hlsl\"\n" +
+                "            half4 DigbyFragmentPBR(InputData inputData, SurfaceData surfaceData)\n" +
+                "            {\n" +
+                "                surfaceData.occlusion *= ShaftSky(inputData.positionWS);\n" +
+                "                return UniversalFragmentPBR(inputData, surfaceData);\n" +
+                "            }\n" +
+                "            #define UniversalFragmentPBR DigbyFragmentPBR\n" +
                 "            // ----\n" +
                 "            ";
             string header =
                 "// MADE BY A SCRIPT - do not edit. Shaft Attack > Rebuild Digby writes this file again.\n" +
-                "// Unity's URP Lit shader (" + version + ") with near lights capped: see Assets/ShaftAttack/Editor/DigbyLitShader.cs\n";
+                "// Unity's URP Lit shader (" + version + ") with near lights capped and dark underground: see Assets/ShaftAttack/Editor/DigbyLitShader.cs\n";
             why = null;
             return header + lit.Replace(title, "Shader \"" + ShaderName + "\"").Replace(include, cap + include);
         }

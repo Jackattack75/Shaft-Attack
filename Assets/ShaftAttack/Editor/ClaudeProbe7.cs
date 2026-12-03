@@ -18,6 +18,14 @@ using ShaftAttack;
 /// Actions: keys K,K|none (W A S D V Q C Ctrl Shift Space 1-5, LMB RMB) - tap K - timescale x - pitch deg - yaw deg -
 /// view fp|behind|front - slot n - set Comp field v [v v] - call Comp method - tp x y z - shot name[@cam] -
 /// clip tag - cliptrack on|off tag - info tag - fingers tag - log text - stop.
+/// Caves (12-02): newmap seed (0 = random; builds a new world while playing) - cavedump tag (caves_tag.txt: every
+/// passage's middle line) - cavetp path t (stand in cave passage <path> at t 0..1, facing along it) -
+/// xray name top|side|front cut (the rock alone, cut open at that height / x / z) - caveview path dist (stand on the
+/// ground that far back from a cave's opening, facing it).
+/// Big world (12-02, later): terrainset field v [v v] (a SmoothTerrain setting, then newmap to use it) - lamp on|off -
+/// lampset intensity range angle inner - depthlog on|off tag (when the player reaches each rock layer, and swings) -
+/// perf tag (average frame time of the last 120 frames, terrain stats) - dark tag (the darkness settings, light at
+/// the player).
 /// Cameras: (none) = the game's active camera with its overlay stack; side left front back q ql bq top low hand handin
 /// handtop lhand (around Digby's body, a light on the camera); vm vmin vmtop (first-person arms only).
 /// </summary>
@@ -53,6 +61,7 @@ public static class ClaudeProbe7
     private static int trackTicks;
     private static readonly Dictionary<string, Vector2> trackMax = new Dictionary<string, Vector2>();
     private static readonly Dictionary<string, float> trackWorstAt = new Dictionary<string, float>();
+    private static readonly Dictionary<string, Vector3> trackWorstPos = new Dictionary<string, Vector3>();
 
     // scene objects
     private static PlayerMotor motor;
@@ -105,6 +114,12 @@ public static class ClaudeProbe7
         {
             ApplyInput();
             if (tracking) Track();
+            if (Time.frameCount != lastFrame)
+            {
+                lastFrame = Time.frameCount;
+                frameMs[frameIdx++ % frameMs.Length] = Time.unscaledDeltaTime * 1000f;
+            }
+            if (depthOn) DepthTick();
             if (next < steps.Count && Time.timeSinceLevelLoad >= steps[next].t)
             {
                 Step s = steps[next++];
@@ -294,13 +309,15 @@ public static class ClaudeProbe7
                     trackTicks = 0;
                     trackMax.Clear();
                     trackWorstAt.Clear();
+                    trackWorstPos.Clear();
                 }
                 else
                 {
                     tracking = false;
                     StringBuilder b = new StringBuilder();
                     foreach (KeyValuePair<string, Vector2> kv in trackMax)
-                        b.Append(kv.Key + " " + (int)kv.Value.x + "/" + F(kv.Value.y * 100f, "0.0") + "cm@" + F(trackWorstAt[kv.Key], "0.00") + "  ");
+                        b.Append(kv.Key + " " + (int)kv.Value.x + "/" + F(kv.Value.y * 100f, "0.0") + "cm@" + F(trackWorstAt[kv.Key], "0.00") +
+                                 (kv.Value.y > 0f && trackWorstPos.ContainsKey(kv.Key) ? " at(R,U,F) " + V(trackWorstPos[kv.Key]) : "") + "  ");
                     Log(F(Time.timeSinceLevelLoad) + " cliptrack " + trackTag + " (" + trackTicks + " ticks) | max " + b);
                 }
                 break;
@@ -319,8 +336,44 @@ public static class ClaudeProbe7
             case "handshot":
                 HandShot(s.args[0], s.args[1], s.args[2]);
                 break;
+            case "jointshot":
+                JointShot(s.args[0], s.args[1], s.args[2]);
+                break;
             case "gripdebug":
                 GripDebug(a0, s.args.Length > 1 ? s.args[1] : "tp");
+                break;
+            case "newmap":
+                NewMapStep(a0);
+                break;
+            case "cavedump":
+                CaveDump(a0);
+                break;
+            case "cavetp":
+                CaveTp(int.Parse(s.args[0]), P(s.args[1]));
+                break;
+            case "xray":
+                XRay(s.args[0], s.args[1], P(s.args[2]));
+                break;
+            case "caveview":
+                CaveView(int.Parse(s.args[0]), P(s.args[1]));
+                break;
+            case "terrainset":
+                TerrainSet(s.args);
+                break;
+            case "lamp":
+                Lamp(a0 == "on");
+                break;
+            case "lampset":
+                LampSet(s.args);
+                break;
+            case "depthlog":
+                DepthLog(a0 == "on", s.args.Length > 1 ? s.args[1] : "");
+                break;
+            case "perf":
+                Perf(a0);
+                break;
+            case "dark":
+                DarkInfo(a0);
                 break;
             case "stop":
                 stopAfter = true;
@@ -374,7 +427,8 @@ public static class ClaudeProbe7
         return "slot " + loadout.Slot + " " + g + " draw " + F(loadout.DrawProgress, "0.00") +
                " | " + motor.State + " v " + F(motor.Speed, "0.0") + " vy " + F(motor.Velocity.y, "0.0") + (motor.IsGrounded ? " G" : " air") +
                " | " + (tpv != null && tpv.IsThirdPerson ? "TP" : "FP") +
-               (hold != null ? " hold " + F(hold.HoldWeight, "0.00") + " left " + F(hold.LeftWeight, "0.00") + " inHand " + (hold.InHand != null ? hold.InHand.name : "-") : "") +
+               (hold != null ? " hold " + F(hold.HoldWeight, "0.00") + " left " + F(hold.LeftWeight, "0.00") + " Rmiss " + F(hold.RightMiss * 100f, "0.0") + " Lmiss " + F(hold.LeftMiss * 100f, "0.0") +
+                               " Lslide " + F(hold.LeftSlide * 100f, "0.0") + " reach " + F(hold.ReachShift * 100f, "0.0") + " shift " + V(hold.ShoulderShift * 100f) + " tilt " + F(hold.ChestTilt.x, "0.0") + "," + F(hold.ChestTilt.y, "0.0") + " inHand " + (hold.InHand != null ? hold.InHand.name : "-") : "") +
                (vm != null ? " vm " + vm.Showing : "") + " trig " + F(shooter != null ? shooter.TriggerAmount : 0f, "0.00");
     }
 
@@ -431,6 +485,306 @@ public static class ClaudeProbe7
             }
         }
         return b.ToString();
+    }
+
+    // ------------------------------------------------------------------ big world, hard rock, darkness (12-02)
+
+    private static int lastFrame = -1;
+    private static readonly float[] frameMs = new float[120];
+    private static int frameIdx;
+    private static bool depthOn;
+    private static string depthTag;
+    private static float depthStart, depthY0;
+    private static int depthLayer = -1, swings, swingsDug, swingsAtLayer;
+    private static MinerTools depthTools;
+    private static readonly System.Action<bool> onSwing = dug => { swings++; if (dug) swingsDug++; };
+
+    private static void TerrainSet(string[] a)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null) { Log("terrainset: no terrain"); return; }
+        FieldInfo f = typeof(SmoothTerrain).GetField(a[0], BindingFlags.Public | BindingFlags.Instance);
+        if (f == null) { Log("terrainset: no field " + a[0]); return; }
+        Type t = f.FieldType;
+        object v;
+        if (t == typeof(float)) v = P(a[1]);
+        else if (t == typeof(int)) v = int.Parse(a[1]);
+        else if (t == typeof(bool)) v = a[1] == "1" || a[1] == "true";
+        else if (t == typeof(Vector2)) v = new Vector2(P(a[1]), P(a[2]));
+        else if (t == typeof(Vector3)) v = new Vector3(P(a[1]), P(a[2]), P(a[3]));
+        else { Log("terrainset: can't set " + t.Name); return; }
+        f.SetValue(st, v);
+        if (a[0].StartsWith("dark") || a[0] == "caveAmbient" || a[0] == "sunDepth")
+        {
+            MethodInfo m = typeof(SmoothTerrain).GetMethod("ApplyDarkness", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (m != null) m.Invoke(st, null);
+        }
+        Log(F(Time.timeSinceLevelLoad) + " terrainset " + string.Join(" ", a));
+    }
+
+    private static Light Headlamp()
+    {
+        foreach (Light l in motor.GetComponentsInChildren<Light>(true))
+            if (l.name == "Headlamp") return l;
+        return null;
+    }
+
+    private static void Lamp(bool on)
+    {
+        Light l = Headlamp();
+        if (l == null) { Log("lamp: none"); return; }
+        l.enabled = on;
+        Log(F(Time.timeSinceLevelLoad) + " lamp " + (on ? "on" : "off"));
+    }
+
+    private static void LampSet(string[] a)
+    {
+        Light l = Headlamp();
+        if (l == null) { Log("lampset: none"); return; }
+        l.intensity = P(a[0]);
+        if (a.Length > 1) l.range = P(a[1]);
+        if (a.Length > 2) l.spotAngle = P(a[2]);
+        if (a.Length > 3) l.innerSpotAngle = P(a[3]);
+        Log(F(Time.timeSinceLevelLoad) + " lampset intensity " + F(l.intensity, "0.0") + " range " + F(l.range, "0") + " angle " +
+            F(l.spotAngle, "0") + "/" + F(l.innerSpotAngle, "0") + " shadows " + l.shadows);
+    }
+
+    private static string LayerName(Vector3 world)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        Vector3 p = st.transform.InverseTransformPoint(world);
+        int i = st.LayerAt(p.x, p.y, p.z);
+        return st.layers != null && i < st.layers.Length ? st.layers[i].name : "?";
+    }
+
+    private static void DepthLog(bool on, string tag)
+    {
+        if (on)
+        {
+            depthOn = true;
+            depthTag = tag;
+            depthStart = Time.time;
+            depthY0 = motor.transform.position.y;
+            depthLayer = -1;
+            swings = swingsDug = swingsAtLayer = 0;
+            depthTools = motor.GetComponent<MinerTools>();
+            if (depthTools != null) depthTools.OnPickaxeSwing += onSwing;
+            Log(F(Time.timeSinceLevelLoad) + " depthlog on " + tag + " at y " + F(depthY0, "0.0") + " (" + LayerName(motor.transform.position + Vector3.down * 0.3f) + ")");
+        }
+        else
+        {
+            depthOn = false;
+            if (depthTools != null) depthTools.OnPickaxeSwing -= onSwing;
+            Log(F(Time.timeSinceLevelLoad) + " depthlog off " + depthTag + " | " + F(Time.time - depthStart, "0.0") + " s, down " +
+                F(depthY0 - motor.transform.position.y, "0.0") + " m to y " + F(motor.transform.position.y, "0.0") + " | swings " + swings + " (dug " + swingsDug + ")");
+        }
+    }
+
+    private static void DepthTick()
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null) return;
+        Vector3 feet = motor.transform.position + Vector3.down * 0.3f;
+        Vector3 p = st.transform.InverseTransformPoint(feet);
+        int layer = st.LayerAt(p.x, p.y, p.z);
+        if (layer == depthLayer) return;
+        Log(F(Time.timeSinceLevelLoad) + " depth " + depthTag + " | " + F(Time.time - depthStart, "0.0") + " s: into " + LayerName(feet) +
+            " at y " + F(motor.transform.position.y, "0.0") + " (down " + F(depthY0 - motor.transform.position.y, "0.0") + " m) | swings " + swings +
+            " (+" + (swings - swingsAtLayer) + ") hardness " + F(st.HardnessAt(feet), "0.0") + " bite scale " + F(st.DigScaleAt(feet), "0.00"));
+        depthLayer = layer;
+        swingsAtLayer = swings;
+    }
+
+    private static void Perf(string tag)
+    {
+        int n = Mathf.Min(frameIdx, frameMs.Length);
+        float sum = 0f, worst = 0f;
+        for (int i = 0; i < n; i++) { sum += frameMs[i]; worst = Mathf.Max(worst, frameMs[i]); }
+        SmoothTerrain st = SmoothTerrain.Instance;
+        int verts = 0, meshes = 0, chunks = 0;
+        if (st != null)
+            foreach (MeshFilter mf in st.GetComponentsInChildren<MeshFilter>())
+            {
+                chunks++;
+                if (mf.sharedMesh != null && mf.sharedMesh.vertexCount > 0) { verts += mf.sharedMesh.vertexCount; meshes++; }
+            }
+        Log(F(Time.timeSinceLevelLoad) + " perf " + tag + " | frame avg " + F(n > 0 ? sum / n : 0f, "0.0") + " ms worst " + F(worst, "0.0") +
+            " (" + n + " frames) | chunks " + chunks + " with mesh " + meshes + " render verts " + verts +
+            (st != null ? " | gen " + F(st.GenerationMs, "0") + " ms caves " + F(st.CaveMs, "0") + " ms | " + st.CaveSummary : "") +
+            " | mem " + (GC.GetTotalMemory(false) / (1024 * 1024)) + " MB managed");
+    }
+
+    private static void DarkInfo(string tag)
+    {
+        Vector4 d = Shader.GetGlobalVector("_ShaftDark");
+        Light l = Headlamp();
+        Log(F(Time.timeSinceLevelLoad) + " dark " + tag + " | _ShaftDark " + F(d.x, "0.0") + " " + F(d.y, "0.0") + " " + F(d.z, "0.00") + " " + F(d.w, "0.0") +
+            " | player y " + F(motor.transform.position.y, "0.0") + " in " + LayerName(motor.transform.position + Vector3.down * 0.3f) +
+            (l != null ? " | lamp " + (l.enabled ? "on" : "off") + " " + F(l.intensity, "0.0") + "/" + F(l.range, "0") + "m " + F(l.spotAngle, "0") + "/" + F(l.innerSpotAngle, "0") + " " + l.shadows : ""));
+    }
+
+    // ------------------------------------------------------------------ caves (12-02)
+
+    private static string CaveInfo(SmoothTerrain st)
+    {
+        int verts = 0, chunks = 0;
+        foreach (MeshFilter mf in st.GetComponentsInChildren<MeshFilter>())
+            if (mf.sharedMesh != null) { verts += mf.sharedMesh.vertexCount; chunks++; }
+        int[] kinds = new int[3];
+        for (int i = 0; i < st.CavePathCount; i++) kinds[Mathf.Clamp(st.CavePathKind(i), 0, 2)]++;
+        return "seed " + st.MatchSeed + " | " + st.CaveSummary + " | paths main " + kinds[0] + " side " + kinds[1] +
+               " arena " + kinds[2] + " | gen " + F(st.GenerationMs, "0") + " ms | meshes " + chunks + " render verts " + verts;
+    }
+
+    private static void NewMapStep(string seed)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null) { Log("newmap: no terrain"); return; }
+        st.caveSeed = int.Parse(seed);
+        st.NewMap();
+        Log(F(Time.timeSinceLevelLoad) + " newmap | " + CaveInfo(st));
+    }
+
+    private static void CaveDump(string tag)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null) return;
+        StringBuilder b = new StringBuilder();
+        b.Append("seed " + st.MatchSeed + "\n");
+        b.Append("world " + V(st.transform.position) + " " + V(st.WorldSize) + "\n");
+        b.Append("arena " + V(st.transform.TransformPoint(st.arenaCenter)) + " " + V(st.arenaRadii) + " " + (st.carveArena ? 1 : 0) + "\n");
+        b.Append("surface " + F(st.transform.position.y + st.surfaceHeight) + "\n");
+        foreach (RockLayer l in st.layers) b.Append("layer " + l.name + " " + F(Mathf.Min(l.topHeight, 999f)) + "\n");
+        b.Append("player " + V(motor.transform.position) + "\n");
+        foreach (TargetDummy td in UnityEngine.Object.FindObjectsByType<TargetDummy>(FindObjectsSortMode.None))
+            b.Append("dummy " + V(td.transform.position) + "\n");
+        b.Append("shape " + F(st.caveHeight) + " " + F(st.caveFlatFloor) + "\n");
+        for (int i = 0; i < st.CavePathCount; i++)
+        {
+            Vector4[] n = st.CavePathNodes(i);
+            b.Append("path " + i + " " + st.CavePathKind(i) + " " + n.Length + "\n");
+            foreach (Vector4 v in n) b.Append(F(v.x, "0.00") + " " + F(v.y, "0.00") + " " + F(v.z, "0.00") + " " + F(v.w, "0.00") + "\n");
+        }
+        File.WriteAllText(Path.Combine(Dir, "caves_" + tag + ".txt"), b.ToString());
+        Log(F(Time.timeSinceLevelLoad) + " cavedump " + tag + " | " + CaveInfo(st));
+    }
+
+    private static void CaveTp(int i, float t)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null || i < 0 || i >= st.CavePathCount) { Log("cavetp: no path " + i); return; }
+        Vector3 fwd;
+        float r;
+        Vector3 p = st.CavePathPoint(i, t, out fwd, out r);
+        float floorY = p.y - r * st.caveHeight * (1f - st.caveFlatFloor);
+        motor.Teleport(new Vector3(p.x, floorY + 1.3f, p.z));
+        Vector3 flat = Vector3.ProjectOnPlane(fwd, Vector3.up);
+        if (flat.sqrMagnitude > 1e-4f) motor.transform.rotation = Quaternion.LookRotation(flat.normalized, Vector3.up);
+        Log(F(Time.timeSinceLevelLoad) + " cavetp " + i + " (kind " + st.CavePathKind(i) + ") t " + F(t, "0.00") + " -> " + V(p) +
+            " r " + F(r, "0.0") + " floor " + F(floorY, "0.0"));
+    }
+
+    /// <summary>Stand on the ground <paramref name="dist"/> m back from cave passage i's opening, facing it.</summary>
+    private static void CaveView(int i, float dist)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null || i < 0 || i >= st.CavePathCount) { Log("caveview: no path " + i); return; }
+        Vector4[] n = st.CavePathNodes(i);
+        Vector4 far = n[Mathf.Min(n.Length - 1, 4)];
+        Vector3 into = new Vector3(far.x - n[0].x, 0f, far.z - n[0].z).normalized;
+        Vector3 at = new Vector3(n[0].x, n[0].y, n[0].z) - into * (dist + n[0].w);
+        float y = n[0].y;
+        RaycastHit hit;
+        float top = st.transform.position.y + st.WorldSize.y + 5f;
+        if (Physics.Raycast(new Vector3(at.x, top, at.z), Vector3.down, out hit, st.WorldSize.y + 20f)) y = hit.point.y;
+        motor.Teleport(new Vector3(at.x, y + 0.2f, at.z));
+        motor.transform.rotation = Quaternion.LookRotation(into, Vector3.up);
+        Log(F(Time.timeSinceLevelLoad) + " caveview " + i + " -> " + V(new Vector3(at.x, y, at.z)) + " facing " + V(into));
+    }
+
+    /// <summary>The rock on its own, cut open at <paramref name="cut"/> (a height for "top", an x for "side", a z for
+    /// "front") and lit from the camera without shadows. Faces turned away from the camera aren't drawn, so you see
+    /// through solid rock to the floors and far walls of the caves behind the cut.</summary>
+    private static void XRay(string name, string mode, float cut)
+    {
+        SmoothTerrain st = SmoothTerrain.Instance;
+        if (st == null) return;
+        Vector3 ws = st.WorldSize, o = st.transform.position;
+        int w = 1600, h = mode == "top" ? 1600 : 1000;
+        GameObject go = new GameObject("ClaudeXRay");
+        Camera cam = go.AddComponent<Camera>();
+        cam.orthographic = true;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.06f, 0.07f, 0.09f);
+        cam.aspect = (float)w / h;
+        if (mode == "top")
+        {
+            go.transform.position = new Vector3(o.x + ws.x * 0.5f, o.y + ws.y + 20f, o.z + ws.z * 0.5f);
+            go.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            cam.orthographicSize = Mathf.Max(ws.x, ws.z) * 0.5f + 1f;
+            cam.nearClipPlane = Mathf.Max(0.01f, ws.y + 20f - cut);
+            cam.farClipPlane = ws.y + 25f;
+        }
+        else if (mode == "side")
+        {
+            go.transform.position = new Vector3(o.x - 20f, o.y + ws.y * 0.5f, o.z + ws.z * 0.5f);
+            go.transform.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+            cam.orthographicSize = ws.y * 0.5f + 1f;
+            cam.nearClipPlane = 20f + cut;
+            cam.farClipPlane = 20f + ws.x + 5f;
+        }
+        else
+        {
+            go.transform.position = new Vector3(o.x + ws.x * 0.5f, o.y + ws.y * 0.5f, o.z - 20f);
+            go.transform.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+            cam.orthographicSize = ws.y * 0.5f + 1f;
+            cam.nearClipPlane = 20f + cut;
+            cam.farClipPlane = 20f + ws.z + 5f;
+        }
+        GameObject lgo = new GameObject("ClaudeXRayLight");
+        lgo.transform.rotation = go.transform.rotation * Quaternion.Euler(30f, 25f, 0f);
+        Light li = lgo.AddComponent<Light>();
+        li.type = LightType.Directional;
+        li.intensity = 1.4f;
+        li.shadows = LightShadows.None;
+        List<KeyValuePair<Light, LightShadows>> shadowed = new List<KeyValuePair<Light, LightShadows>>();
+        foreach (Light l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            if (l != li && l.shadows != LightShadows.None)
+            {
+                shadowed.Add(new KeyValuePair<Light, LightShadows>(l, l.shadows));
+                l.shadows = LightShadows.None;
+            }
+        List<Renderer> hidden = new List<Renderer>();
+        foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            if (r.enabled && !r.transform.IsChildOf(st.transform)) { r.enabled = false; hidden.Add(r); }
+        Vector4 dark = Shader.GetGlobalVector("_ShaftDark");
+        Shader.SetGlobalVector("_ShaftDark", Vector4.zero);       // the map shows the rock lit, not dark
+        RenderTexture msaa = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+        msaa.antiAliasing = 4;
+        RenderTexture rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32);
+        cam.targetTexture = msaa;
+        cam.Render();
+        cam.targetTexture = null;
+        foreach (Renderer r in hidden) r.enabled = true;
+        Shader.SetGlobalVector("_ShaftDark", dark);
+        foreach (KeyValuePair<Light, LightShadows> kv in shadowed) kv.Key.shadows = kv.Value;
+        Graphics.Blit(msaa, rt);
+        RenderTexture.active = rt;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        string file = "shot_" + shotNo.ToString("00") + "_" + name + "_xray_" + mode + ".png";
+        shotNo++;
+        File.WriteAllBytes(Path.Combine(Dir, file), tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        rt.Release();
+        msaa.Release();
+        UnityEngine.Object.DestroyImmediate(rt);
+        UnityEngine.Object.DestroyImmediate(msaa);
+        UnityEngine.Object.DestroyImmediate(lgo);
+        UnityEngine.Object.DestroyImmediate(go);
+        Log(F(Time.timeSinceLevelLoad) + " xray " + file + " cut " + F(cut, "0.0"));
     }
 
     // ------------------------------------------------------------------ shots
@@ -632,6 +986,59 @@ public static class ClaudeProbe7
         Log(F(Time.timeSinceLevelLoad) + " handshot " + src + " " + pose + " T(" + V(p.curl[0]) + ") I(" + V(p.curl[1]) + ") in " + F(p.thumbIn, "0"));
     }
 
+    /// <summary>jointshot tp|vm pose name@cam: the fingers of that pose drawn as coloured balls the size of the
+    /// finger (thumb yellow, index red, middle green, ring blue, little magenta), his body hidden, the gun showing.</summary>
+    private static void JointShot(string src, string pose, string shot)
+    {
+        ArmChain arm = ArmOf(src, "R");
+        HandPose p = NamedPose(pose, src);
+        if (arm == null || p == null) { Log("jointshot: no arm / pose"); return; }
+        arm.SetHand(p, 1f);
+        float r = GripSolver.FingerRadius * arm.hand.lossyScale.x;
+        int layer = src == "vm" ? LayerMask.NameToLayer("Viewmodel") : body.gameObject.layer;
+        Color[] cols = { Color.yellow, Color.red, Color.green, new Color(0.2f, 0.4f, 1f), Color.magenta };
+        Shader sh = Shader.Find("Universal Render Pipeline/Unlit");
+        List<GameObject> balls = new List<GameObject>();
+        for (int d = 0; d < 5; d++)
+        {
+            if (!arm.HasDigit(d)) continue;
+            Material mat = new Material(sh);
+            mat.SetColor("_BaseColor", cols[d]);
+            for (int k = 0; k < 3; k++)
+                for (int q = 0; q < 3; q++)
+                {
+                    GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
+                    g.layer = layer;
+                    g.transform.position = Vector3.Lerp(arm.Joint(d, k), arm.Joint(d, k + 1), q / 3f);
+                    g.transform.localScale = Vector3.one * 2f * r * (1f - 0.08f * k) * (q == 0 ? 1.05f : 0.95f);
+                    g.GetComponent<Renderer>().sharedMaterial = mat;
+                    balls.Add(g);
+                }
+        }
+        // the hand bone and the grip bone as small white balls
+        Material white = new Material(sh);
+        white.SetColor("_BaseColor", Color.white);
+        foreach (Transform t in new[] { arm.hand, arm.grip })
+        {
+            if (t == null) continue;
+            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
+            g.layer = layer;
+            g.transform.position = t.position;
+            g.transform.localScale = Vector3.one * r;
+            g.GetComponent<Renderer>().sharedMaterial = white;
+            balls.Add(g);
+        }
+        List<Renderer> off = new List<Renderer>();
+        foreach (SkinnedMeshRenderer smr in UnityEngine.Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
+            if (smr.enabled) { smr.enabled = false; off.Add(smr); }
+        Shot(shot);
+        foreach (Renderer rr in off) rr.enabled = true;
+        foreach (GameObject g in balls) UnityEngine.Object.DestroyImmediate(g);
+        Log(F(Time.timeSinceLevelLoad) + " jointshot " + src + " " + pose);
+    }
+
     /// <summary>Where the fingers are against the gun: clearance of every finger segment (cm, - = inside) for a few
     /// poses, and the index finger against the trigger, in the hand bone's own axes.</summary>
     private static void GripDebug(string tag, string src)
@@ -648,8 +1055,9 @@ public static class ClaudeProbe7
         float sc = arm.hand.lossyScale.x;
         List<Vector3> tris = GripSolver.TrianglesNear(m, m.grip.position, 0.24f * sc);
         float r = GripSolver.FingerRadius * sc;
+        GripSolver.Surface surf = new GripSolver.Surface(tris);
         StringBuilder b = new StringBuilder();
-        b.Append(F(Time.timeSinceLevelLoad) + " gripdebug " + tag + " " + src + " | gun " + m.name + " tris " + tris.Count / 3 + " r " + F(r * 100f, "0.0") + "cm" +
+        b.Append(F(Time.timeSinceLevelLoad) + " gripdebug " + tag + " " + src + " | gun " + m.name + " tris " + tris.Count / 3 + " r " + F(r * 100f, "0.0") + "cm (press = how deep each segment is in the gun, cm)" +
                  " readable " + (m.GetComponentInChildren<MeshFilter>() != null && m.GetComponentInChildren<MeshFilter>().sharedMesh.isReadable));
         Vector3 z = Vector3.zero;
         HandPose[] poses = { HandPose.WideOpen(), HandPose.Open(), new HandPose(z, z, z, z, z, 0f), HandPose.Grip() };
@@ -662,7 +1070,7 @@ public static class ClaudeProbe7
             {
                 b.Append(" " + "TIMRP"[d] + "(");
                 for (int k = 0; k < 3; k++)
-                    b.Append((k > 0 ? "," : "") + F((GripSolver.Clearance(arm.Joint(d, k), arm.Joint(d, k + 1), 0f, tris)) * 100f, "0.0"));
+                    b.Append((k > 0 ? "," : "") + F(surf.Press(arm.Joint(d, k), arm.Joint(d, k + 1), r * (1f - 0.08f * k)) * 100f, "0.0"));
                 b.Append(")");
             }
         }
@@ -814,6 +1222,15 @@ public static class ClaudeProbe7
         }
     }
 
+    private static readonly Vector3[] worstAt = new Vector3[8];     // deepest vertex per category, from his hips (R,U,F)
+
+    private static Vector3 FromHips(Vector3 p)
+    {
+        Transform hips = ArmChain.Deep(body, "Hips");
+        Vector3 d = p - (hips != null ? hips.position : body.position);
+        return new Vector3(Vector3.Dot(d, body.right), d.y, Vector3.Dot(d, body.forward));
+    }
+
     private static Vector2[] Clip()
     {
         Vector2[] res = new Vector2[Cats.Length];
@@ -881,7 +1298,7 @@ public static class ClaudeProbe7
             }
             float d = torso.Inside(wp[i]);
             if (d > 0.01f) res[c].x += 1;
-            if (d > 0f) res[c].y = Mathf.Max(res[c].y, d);
+            if (d > res[c].y) { res[c].y = d; worstAt[c] = FromHips(wp[i]); }
         }
         UnityEngine.Object.DestroyImmediate(baked);
         if (hold != null && hold.InHand != null)
@@ -897,10 +1314,10 @@ public static class ClaudeProbe7
                     Vector3 q = gm.MultiplyPoint3x4(p);
                     float d = torso.Inside(q);
                     if (d > 0.01f) res[6].x += 1;
-                    if (d > 0f) res[6].y = Mathf.Max(res[6].y, d);
+                    if (d > res[6].y) { res[6].y = d; worstAt[6] = FromHips(q); }
                     d = legs.Inside(q);
                     if (d > 0.01f) res[7].x += 1;
-                    if (d > 0f) res[7].y = Mathf.Max(res[7].y, d);
+                    if (d > res[7].y) { res[7].y = d; worstAt[7] = FromHips(q); }
                 }
             }
         }
@@ -910,7 +1327,9 @@ public static class ClaudeProbe7
     private static string ClipText(Vector2[] r)
     {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < Cats.Length; i++) b.Append(Cats[i] + " " + (int)r[i].x + "/" + F(r[i].y * 100f, "0.0") + "cm  ");
+        for (int i = 0; i < Cats.Length; i++)
+            b.Append(Cats[i] + " " + (int)r[i].x + "/" + F(r[i].y * 100f, "0.0") + "cm" +
+                     (r[i].y > 0.015f ? " at(R,U,F) " + V(worstAt[i]) : "") + "  ");
         return b.ToString();
     }
 
@@ -922,7 +1341,7 @@ public static class ClaudeProbe7
         {
             Vector2 cur;
             if (!trackMax.TryGetValue(Cats[i], out cur)) { cur = Vector2.zero; trackWorstAt[Cats[i]] = 0f; }
-            if (r[i].y > cur.y) trackWorstAt[Cats[i]] = Time.timeSinceLevelLoad;
+            if (r[i].y > cur.y) { trackWorstAt[Cats[i]] = Time.timeSinceLevelLoad; trackWorstPos[Cats[i]] = worstAt[i]; }
             trackMax[Cats[i]] = new Vector2(Mathf.Max(cur.x, r[i].x), Mathf.Max(cur.y, r[i].y));
         }
     }

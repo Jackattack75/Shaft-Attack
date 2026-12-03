@@ -1,62 +1,18 @@
-# run 4: baseline clipping, finger solver geometry, turn test, rifle + pistol holds, first person
-0.5 view behind
-0.55 yaw 180
-0.6 clip base_idle
-0.7 cliptrack on base_run
-0.75 keys W
-2.0 cliptrack off
-2.05 keys none
-2.3 slot 2
-3.1 info rifle
-3.15 fingers rifle
-3.2 gripdebug rifle tp
-3.25 clip rifle_stand
-3.3 handshot tp solved r_solved@hand!
-3.35 handshot tp solved r_solved@handin!
-3.4 handshot tp solved r_solved@handtop!
-3.45 shot r_side@side!
-3.5 shot r_q@q!
-3.55 cliptrack on turn_test
-3.6 yaw 90
-3.75 yaw 0
-3.9 yaw 270
-4.1 cliptrack off
-4.15 yaw 180
-4.2 cliptrack on run_rifle
-4.25 keys W
-5.2 shot run_r1@side!
-5.35 shot run_r2@q!
-5.5 tap Space
-5.75 shot jump_r@side!
-6.3 cliptrack off
-6.35 keys none
-6.6 slot 1
-7.4 clip pistol_stand
-7.45 gripdebug pistol tp
-7.5 handshot tp solved p_solved@hand!
-7.55 handshot tp solved p_solved@handin!
-7.6 handshot tp solved p_solved@handtop!
-7.65 shot p_side@side!
-7.7 shot p_q@q!
-7.75 shot p_top@top!
-7.8 cliptrack on run_pistol
-7.85 keys W
-8.9 cliptrack off
-8.95 keys none
-9.2 keys LMB
-9.3 shot p_fire@hand!
-9.35 shot p_fire@handin!
-9.45 keys none
-9.7 view fp
-10.1 gripdebug pistol_fp vm
-10.15 handshot vm solved vp_solved@vm
-10.2 handshot vm solved vp_solved@vmin
-10.25 handshot vm solved vp_solved@vmtop
-10.3 shot vp_fp
-10.35 slot 2
-11.2 gripdebug rifle_fp vm
-11.25 handshot vm solved vr_solved@vm
-11.3 handshot vm solved vr_solved@vmin
-11.35 shot vr_fp
-11.4 fingers end
-11.5 stop
+0.3 terrainset carveCaves 0
+0.4 newmap 7
+1.0 info start
+1.1 pitch 89
+1.2 timescale 2
+1.3 depthlog on dig
+1.4 keys LMB
+30 info t30
+60 info t60
+90 info t90
+120 info t120
+150 info t150
+180 info t180
+181 keys none
+181.1 depthlog off dig
+181.2 timescale 1
+181.3 terrainset carveCaves 1
+181.4 stop

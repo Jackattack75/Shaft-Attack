@@ -34,6 +34,9 @@ namespace ShaftAttack
         }
 
         public Transform upper, lower, hand, halfElbow, halfShoulder, grip;
+        /// <summary>Share of the hand's turn about the forearm that Solve gives to the forearm itself (11-17). A real
+        /// forearm turns along its length; with all of the turn at the wrist the glove's cuff wrung like a towel.</summary>
+        public float twistShare = 0.5f;
         public readonly Transform[,] finger = new Transform[5, 3];
         /// <summary>v6 names kept for old code: the index finger's first two bones.</summary>
         public Transform index1 { get { return finger[1, 0]; } }
@@ -213,6 +216,15 @@ namespace ShaftAttack
             // forearm: aim at the wrist
             lower.rotation = FromTo(hand.position - lower.position, wrist - lower.position, bend) * lower.rotation;
             hand.rotation = handRot;
+            if (twistShare > 0f)
+            {
+                // how far the hand has turned about the forearm since the rest pose; the forearm takes its share of it
+                // (turning about its own length moves neither the elbow nor the wrist), the hand keeps where it is
+                Vector3 axisL = hand.localPosition.normalized;
+                float tw = TwistAbout(hand.localRotation * Quaternion.Inverse(handRest), axisL);
+                lower.localRotation = lower.localRotation * Quaternion.AngleAxis(tw * twistShare, axisL);
+                hand.rotation = handRot;
+            }
 
             if (weight < 1f)
             {
@@ -221,6 +233,16 @@ namespace ShaftAttack
                 hand.localRotation = Quaternion.Slerp(h0, hand.localRotation, weight);
             }
             UpdateHelpers();
+        }
+
+        /// <summary>Signed angle (degrees) of q's turn about axis (swing-twist split).</summary>
+        private static float TwistAbout(Quaternion q, Vector3 axis)
+        {
+            float p = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+            float a = 2f * Mathf.Atan2(p, q.w) * Mathf.Rad2Deg;
+            if (a > 180f) a -= 360f;
+            if (a < -180f) a += 360f;
+            return a;
         }
 
         /// <summary>FromToRotation that turns about a sensible axis even when the two directions are opposite.</summary>

@@ -81,8 +81,9 @@ namespace ShaftAttack
         [Range(0f, 1f)]
         [Tooltip("With a gun out his upper body leans this much of the way toward where you look.")]
         public float gunAimLean = 0.5f;
-        [Tooltip("Degrees his chest turns to the right for a two-handed gun (so his short left arm reaches the front grip).")]
-        public float twoHandTurn = 40f;
+        [Tooltip("Degrees his chest turns to the right for a two-handed gun (so his short left arm reaches the gun). 11-17: " +
+                 "20, measured with the chest-high hold (more and his right arm can't reach the grip).")]
+        public float twoHandTurn = 20f;
 
         /// <summary>Is the dig button still down? The player's MinerTools sets this every frame; bots and
         /// networked copies set it themselves (leave it false and every Swing is a single strike).</summary>

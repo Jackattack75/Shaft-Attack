@@ -1,105 +1,19 @@
-probe7 start 09:18:22
-steps 61 | player Player hold True vm True tpv True | t 0.204
-0.501 view behind
-0.601 clip base_idle | R.up 0/0.0cm  R.fore 0/0.0cm  R.hand 0/0.0cm  L.up 0/0.0cm  L.fore 0/0.0cm  L.hand 0/0.0cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 0.00 left 0.00 inHand - vm False trig 0.00
-0.754 keys W
-2.006 cliptrack base_run (177 ticks) | max R.up 2/1.9cm@1.93  R.fore 47/5.6cm@1.45  R.hand 15/5.3cm@1.89  L.up 2/1.4cm@1.32  L.fore 47/6.0cm@1.27  L.hand 11/5.4cm@1.29  gun.torso 0/0.0cm@0.00  gun.legs 0/0.0cm@0.00  
-2.052 keys none
-2.302 slot 2
-3.102 info rifle | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00 | dt 4ms pos 32.000,28.057,1.045 yaw 180 layer Default legYaw 0 | handScale 1.125 | R grip err 0.0cm | L fore err 100.1cm | grip from hips (R,U,F) 0.488,0.167,0.321 | shoulders -0.403,1.138,0.227 / 0.337,1.155,-0.300 | twoHandTurn 40
-3.151 fingers rifle | DigbyGunHold.rightGrip[Rifle] in -14 T(-43,0,16) I(-8,2,7) M(-45,-30,-18) R(-79,-56,90) P(-75,69,90) ;; 
-3.201 gripdebug rifle tp | gun Rifle tris 381 r 2.4cm readable True
-   wide: T(1.0,0.1,0.2) I(4.6,3.3,1.3) M(4.6,3.4,0.4) R(0.2,0.2,0.1) P(0.8,0.8,1.8)
-   open: T(0.3,0.9,1.9) I(2.2,0.2,0.1) M(1.5,0.4,0.5) R(0.7,0.2,0.8) P(1.4,0.2,0.9)
-   rest: T(0.1,1.3,0.6) I(1.7,0.2,0.2) M(1.1,0.0,0.3) R(1.1,0.1,1.1) P(1.7,0.2,1.2)
-   grip: T(0.1,1.6,0.4) I(0.8,0.2,0.4) M(0.1,0.1,0.0) R(2.3,0.2,1.0) P(2.7,0.3,0.4)
-   trigger (hand axes, cm) -9.269,24.289,8.438  grip marker 0.000,21.375,8.438  grip bone 0.000,21.375,8.438
-   index J0 -8.366,19.908,-0.800  to trigger 10.3cm
-   index J1 -8.812,24.146,3.314  to trigger 5.1cm
-   index J2 -8.739,23.457,7.245  to trigger 1.5cm
-   index J3 -8.681,22.906,10.390  to trigger 2.5cm
-   trigger marker -10.619,23.839,8.438  gun grip axes in hand: fwd 0.000,1.000,0.000 up -1.000,0.000,0.000
-3.251 clip rifle_stand | R.up 34/7.7cm  R.fore 5/3.8cm  R.hand 0/0.0cm  L.up 0/0.9cm  L.fore 0/0.0cm  L.hand 0/0.0cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-3.301 shot shot_00_r_solved_hand.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-3.301 handshot tp solved T(-43.300,0.000,16.000) I(-8.000,2.000,6.500) in -14
-3.352 shot shot_01_r_solved_handin.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-3.352 handshot tp solved T(-43.300,0.000,16.000) I(-8.000,2.000,6.500) in -14
-3.402 shot shot_02_r_solved_handtop.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-3.402 handshot tp solved T(-43.300,0.000,16.000) I(-8.000,2.000,6.500) in -14
-3.451 shot shot_03_r_side_side.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-3.501 shot shot_04_r_q_q.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-4.100 cliptrack turn_test (76 ticks) | max R.up 40/7.5cm@3.55  R.fore 5/3.6cm@3.55  R.hand 0/0.0cm@0.00  L.up 0/0.9cm@3.97  L.fore 0/0.0cm@0.00  L.hand 0/0.0cm@0.00  gun.torso 0/0.0cm@0.00  gun.legs 0/0.0cm@0.00  
-4.255 keys W
-5.201 shot shot_05_run_r1_side.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-5.352 shot shot_06_run_r2_q.png | slot 2 Rifle draw 1.00 | Running v 10.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-5.505 tap Space
-5.758 shot shot_07_jump_r_side.png | slot 2 Rifle draw 1.00 | Airborne v 10.0 vy 2.0 air | TP hold 1.00 left 0.00 inHand Rifle vm False trig 0.00
-6.300 cliptrack run_rifle (317 ticks) | max R.up 57/7.9cm@5.79  R.fore 64/8.0cm@5.37  R.hand 69/7.9cm@5.01  L.up 6/2.2cm@5.09  L.fore 47/6.0cm@5.28  L.hand 11/5.5cm@4.92  gun.torso 197/8.0cm@4.91  gun.legs 0/0.0cm@0.00  
-6.353 keys none
-6.603 slot 1
-7.401 clip pistol_stand | R.up 4/1.9cm  R.fore 0/0.0cm  R.hand 0/0.0cm  L.up 0/0.7cm  L.fore 0/0.0cm  L.hand 0/0.0cm  gun.torso 0/0.0cm  gun.legs 0/0.0cm   | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.451 gripdebug pistol tp | gun Pistol tris 562 r 2.4cm readable True
-   wide: T(1.4,0.0,0.0) I(4.8,3.4,2.8) M(4.4,3.7,3.4) R(0.5,0.5,0.1) P(0.6,0.6,1.6)
-   open: T(0.4,0.1,0.5) I(2.0,0.0,1.2) M(1.3,0.2,0.7) R(0.5,0.5,1.0) P(1.2,0.0,1.1)
-   rest: T(0.0,0.0,0.1) I(1.5,0.4,1.3) M(0.8,0.2,0.6) R(0.8,0.1,1.4) P(1.4,0.0,1.4)
-   grip: T(0.7,0.7,0.4) I(0.6,0.1,0.4) M(0.1,0.1,0.3) R(2.0,0.4,1.2) P(2.5,0.0,0.7)
-   trigger (hand axes, cm) -10.029,27.223,8.438  grip marker 0.000,21.375,8.438  grip bone 0.000,21.375,8.438
-   index J0 -8.366,19.908,-0.800  to trigger 11.9cm
-   index J1 -8.812,24.146,3.314  to trigger 6.1cm
-   index J2 -8.739,23.457,7.245  to trigger 4.2cm
-   index J3 -8.682,22.906,10.390  to trigger 4.9cm
-   trigger marker -11.379,26.773,8.438  gun grip axes in hand: fwd 0.000,1.000,0.000 up -1.000,0.000,0.000
-7.503 shot shot_08_p_solved_hand.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.503 handshot tp solved T(-31.800,-20.000,-6.000) I(-18.000,-8.000,-1.000) in -9
-7.552 shot shot_09_p_solved_handin.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.552 handshot tp solved T(-31.800,-20.000,-6.000) I(-18.000,-8.000,-1.000) in -9
-7.601 shot shot_10_p_solved_handtop.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.601 handshot tp solved T(-31.800,-20.000,-6.000) I(-18.000,-8.000,-1.000) in -9
-7.651 shot shot_11_p_side_side.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.701 shot shot_12_p_q_q.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.751 shot shot_13_p_top_top.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.00
-7.851 keys W
-8.903 cliptrack run_pistol (193 ticks) | max R.up 47/7.7cm@8.51  R.fore 6/4.0cm@8.55  R.hand 0/0.0cm@0.00  L.up 2/1.3cm@8.62  L.fore 47/6.0cm@8.56  L.hand 11/5.6cm@8.60  gun.torso 0/0.0cm@0.00  gun.legs 0/0.0cm@0.00  
-8.951 keys none
-9.202 keys LMB
-9.303 shot shot_14_p_fire_hand.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.66
-9.352 shot shot_15_p_fire_handin.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | TP hold 1.00 left 0.00 inHand Pistol vm False trig 0.11
-9.451 keys none
-9.701 view fp
-10.102 gripdebug pistol_fp vm | gun Pistol (first person) tris 562 r 1.9cm readable True
-   wide: T(1.1,0.0,0.0) I(3.8,2.7,2.2) M(3.5,3.0,2.7) R(0.4,0.4,0.1) P(0.5,0.5,1.3)
-   open: T(0.3,0.0,0.4) I(1.6,0.0,0.9) M(1.0,0.2,0.6) R(0.4,0.4,0.8) P(0.9,0.0,0.9)
-   rest: T(0.0,0.0,0.1) I(1.2,0.4,1.0) M(0.7,0.2,0.4) R(0.7,0.1,1.1) P(1.1,0.0,1.1)
-   grip: T(0.6,0.6,0.3) I(0.5,0.0,0.3) M(0.1,0.1,0.2) R(1.6,0.3,1.0) P(2.0,0.0,0.5)
-   trigger (hand axes, cm) -8.023,21.778,6.750  grip marker 0.000,17.100,6.750  grip bone 0.000,17.100,6.750
-   index J0 -6.693,15.926,-0.640  to trigger 9.5cm
-   index J1 -7.049,19.317,2.651  to trigger 4.9cm
-   index J2 -6.992,18.766,5.796  to trigger 3.3cm
-   index J3 -6.945,18.325,8.312  to trigger 3.9cm
-   trigger marker -9.103,21.418,6.750  gun grip axes in hand: fwd 0.000,1.000,0.000 up -1.000,0.000,0.000
-10.151 shot shot_16_vp_solved_vm.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
-10.151 handshot vm solved T(-31.800,-20.000,-6.000) I(-18.000,-8.000,-1.000) in -9
-10.201 shot shot_17_vp_solved_vmin.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
-10.201 handshot vm solved T(-31.800,-20.000,-6.000) I(-18.000,-8.000,-1.000) in -9
-10.252 shot shot_18_vp_solved_vmtop.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
-10.252 handshot vm solved T(-31.800,-20.000,-6.000) I(-18.000,-8.000,-1.000) in -9
-10.302 shot shot_19_vp_fp.png | slot 1 Pistol draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Pistol vm True trig 0.00
-10.351 slot 2
-11.201 gripdebug rifle_fp vm | gun Rifle (first person) tris 381 r 1.9cm readable True
-   wide: T(0.8,0.1,0.2) I(3.7,2.6,1.1) M(3.7,2.7,0.3) R(0.2,0.2,0.1) P(0.6,0.6,1.5)
-   open: T(0.2,0.7,1.5) I(1.8,0.2,0.0) M(1.2,0.4,0.4) R(0.5,0.2,0.6) P(1.1,0.2,0.7)
-   rest: T(0.1,1.0,0.4) I(1.4,0.2,0.1) M(0.8,0.0,0.3) R(0.8,0.1,0.9) P(1.3,0.2,0.9)
-   grip: T(0.1,1.3,0.3) I(0.7,0.1,0.3) M(0.1,0.1,0.0) R(1.8,0.1,0.8) P(2.2,0.2,0.3)
-   trigger (hand axes, cm) -7.415,19.431,6.750  grip marker 0.000,17.100,6.750  grip bone 0.000,17.100,6.750
-   index J0 -6.692,15.926,-0.640  to trigger 8.2cm
-   index J1 -7.049,19.317,2.651  to trigger 4.1cm
-   index J2 -6.992,18.766,5.796  to trigger 1.2cm
-   index J3 -6.945,18.325,8.312  to trigger 2.0cm
-   trigger marker -8.495,19.071,6.750  gun grip axes in hand: fwd 0.000,1.000,0.000 up -1.000,0.000,0.000
-11.252 shot shot_20_vr_solved_vm.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Rifle vm True trig 0.00
-11.252 handshot vm solved T(-43.300,0.000,16.000) I(-8.000,2.000,6.500) in -14
-11.302 shot shot_21_vr_solved_vmin.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Rifle vm True trig 0.00
-11.302 handshot vm solved T(-43.300,0.000,16.000) I(-8.000,2.000,6.500) in -14
-11.351 shot shot_22_vr_fp.png | slot 2 Rifle draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 1.00 left 0.00 inHand Rifle vm True trig 0.00
-11.402 fingers end | DigbyGunHold.rightGrip[Rifle] in -14 T(-43,0,16) I(-8,2,7) M(-45,-30,-18) R(-79,-56,90) P(-75,69,90) ;; DigbyGunHold.rightGrip[Pistol] in -9 T(-32,-20,-6) I(-18,-8,-1) M(-29,-18,-10) R(-83,110,90) P(-77,70,90) ;; GunViewmodel.rightGrip[Pistol (first person)] in -9 T(-32,-20,-6) I(-18,-8,-1) M(-29,-18,-10) R(-83,110,90) P(-77,70,90) ;; GunViewmodel.rightGrip[Rifle (first person)] in -14 T(-43,0,16) I(-8,2,7) M(-45,-30,-18) R(-79,-56,90) P(-75,69,90) ;; GunViewmodel.leftGrip[Rifle (first person)] in -13 T(-35,-16,-2) I(-19,-7,-1) M(-21,-9,-3) R(-63,110,90) P(-61,6,10) ;; 
+probe7 start 09:17:53
+steps 18 | player Player hold True vm True tpv True | t 0.203
+0.302 terrainset carveCaves 0
+0.405 newmap | seed 7 | no caves | paths main 0 side 0 arena 0 | gen 204 ms | meshes 3840 render verts 419648
+1.002 info start | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 5ms pos 64.000,106.381,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.431,1.159,0.045 / -0.481,1.156,0.042 | twoHandTurn 20
+1.307 depthlog on dig at y 106.4 (Topsoil)
+1.319 depth dig | 0.0 s: into Topsoil at y 106.4 (down 0.0 m) | swings 0 (+0) hardness 1.0 bite scale 1.00
+1.401 keys LMB
+5.022 depth dig | 3.7 s: into Sandstone at y 80.7 (down 25.7 m) | swings 17 (+17) hardness 1.6 bite scale 0.63
+30.002 info t30 | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 4ms pos 64.000,66.586,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.414,0.903,0.397 / -0.466,1.028,0.262 | twoHandTurn 20
+60.003 info t60 | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 4ms pos 64.000,66.586,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.383,0.847,0.445 / -0.464,1.057,0.240 | twoHandTurn 20
+90.014 info t90 | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 23ms pos 64.000,66.586,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.422,0.912,0.405 / -0.462,1.025,0.274 | twoHandTurn 20
+120.028 info t120 | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 18ms pos 64.000,66.586,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.341,0.786,0.453 / -0.464,1.075,0.214 | twoHandTurn 20
+150.035 info t150 | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 21ms pos 64.000,66.586,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.428,0.926,0.400 / -0.461,1.022,0.278 | twoHandTurn 20
+180.023 info t180 | slot 0 pickaxe draw 1.00 | Running v 0.0 vy -3.0 G | FP hold 0.00 left 0.00 Rmiss 0.0 Lmiss 0.0 Lslide 0.0 reach 0.0 shift 0.000,0.000,0.000 tilt 0.0,0.0 inHand - vm False trig 0.00 | dt 18ms pos 64.000,66.586,58.000 yaw 0 layer Default legYaw 0 | handScale 1.125 | shoulders 0.389,0.859,0.442 / -0.465,1.053,0.243 | twoHandTurn 20
+181.008 keys none
+181.131 depthlog off dig | 179.8 s, down 39.8 m to y 66.6 | swings 753 (dug 33)
+181.317 terrainset carveCaves 1
 finish: done

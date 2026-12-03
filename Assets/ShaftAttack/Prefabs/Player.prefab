@@ -264,8 +264,8 @@ MonoBehaviour:
   armsMaterials:
   - {fileID: 2100000, guid: a8ffde8139f8d49bdaa75804ed58817d, type: 2}
   - {fileID: 2100000, guid: 5daef75f89f14430ebd6b1296ba2c1e4, type: 2}
-  fieldOfView: 62
-  scale: 1.125
+  viewFieldOfView: 68
+  armsScale: 0.9
   rightShoulder: {x: 0.24, y: -0.52, z: -0.1}
   leftShoulder: {x: -0.26, y: -0.52, z: -0.1}
   rightElbow: {x: 0.7, y: -1, z: -0.3}
@@ -276,6 +276,16 @@ MonoBehaviour:
   bob: 0.009
   bobRate: 0.16
   drawDrop: 0.32
+  stepBob: 0.016
+  stepSway: 0.011
+  stepRoll: 1.2
+  landKick: 0.004
+  landMax: 0.07
+  airFloat: 0.0025
+  slideDrop: 0.035
+  slideRoll: 7
+  strafeRoll: 0.3
+  lowerShare: 0.4
 --- !u!114 &7673178349114536036
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -336,13 +346,13 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 6
-  m_Range: 28
-  m_SpotAngle: 75
-  m_InnerSpotAngle: 21.80208
+  m_Intensity: 30
+  m_Range: 60
+  m_SpotAngle: 80
+  m_InnerSpotAngle: 34
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
-    m_Type: 0
+    m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
@@ -706,7 +716,7 @@ MonoBehaviour:
   armBlendIn: 0.05
   armBlendOut: 0.15
   gunAimLean: 0.5
-  twoHandTwist: 24
+  twoHandTurn: 20
 --- !u!114 &3159517994559169786
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -759,10 +769,34 @@ MonoBehaviour:
   oneHandOut: 0.5
   oneHandDown: 0.16
   oneHandIn: -0.16
-  twoHandOut: 0.48
-  twoHandDown: 0.12
-  twoHandRight: 0.06
-  raiseTime: 0.2
+  holdRight: 0.12
+  holdUp: 0.52
+  holdForward: 0.52
+  followShoulders: 1
+  leanTip: 1
+  leanBackTip: 0.5
+  gunTip: 0.5
+  keepInReach: 1
+  holdYawIn: 15
+  holdPitchFollow: 0.45
+  holdPitchMax: 25
+  leftHandOnGun: 1
+  leftSlideBack: 0.16
+  rightElbow: {x: 0.6, y: -1, z: -0.3}
+  leftElbow: {x: -0.7, y: -0.9, z: -0.1}
+  follow: 16
+  turnFollow: 18
+  airLift: 0.006
+  swing: 0.025
+  twoHandKickBack: 0.4
+  hipHolster: {x: 0.31, y: -0.02, z: 0.02}
+  hipMuzzle: {x: 0, y: -1, z: -0.18}
+  hipTop: {x: 0, y: 0.18, z: 1}
+  backHolster: {x: 0.22, y: -0.12, z: -0.3}
+  backMuzzle: {x: -0.6, y: 1, z: 0}
+  backTop: {x: -0.86, y: -0.51, z: 0}
+  grabAt: 0.45
+  putAwayShare: 0.35
 --- !u!1001 &3171593678900195900
 PrefabInstance:
   m_ObjectHideFlags: 0

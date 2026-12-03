@@ -1,6 +1,5 @@
 {
     "name": "ClaudeCompileLog",
-    "rootNamespace": "",
     "references": [],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],

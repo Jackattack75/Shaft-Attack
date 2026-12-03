@@ -1,0 +1,6 @@
+09:17:37 > lampset 30 60 80 34
+  headlamp now: intensity 30 range 60 angle 80/34 shadows Soft
+09:17:37 > terrainset caveAmbient 0.12
+  terrain.caveAmbient = 0.12
+09:17:37 > savescene
+  saved Assets/ShaftAttack/Scenes/Dig_Test.unity True

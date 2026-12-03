@@ -1,5 +1,5 @@
 // MADE BY A SCRIPT - do not edit. Shaft Attack > Rebuild Digby writes this file again.
-// Unity's URP Lit shader (com.unity.render-pipelines.universal 17.3.0) with near lights capped: see Assets/ShaftAttack/Editor/DigbyLitShader.cs
+// Unity's URP Lit shader (com.unity.render-pipelines.universal 17.3.0) with near lights capped and dark underground: see Assets/ShaftAttack/Editor/DigbyLitShader.cs
 Shader "ShaftAttack/Digby Lit"
 {
     Properties
@@ -189,6 +189,20 @@ Shader "ShaftAttack/Digby Lit"
             Light DigbyAdditionalLight(uint i, float3 positionWS, half4 shadowMask) { return DigbyCapLight(GetAdditionalLight(i, positionWS, shadowMask)); }
             Light DigbyAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor) { return DigbyCapLight(GetAdditionalLight(i, inputData, shadowMask, aoFactor)); }
             #define GetAdditionalLight DigbyAdditionalLight
+            // ---- Shaft Attack: dark underground, the sky's light and the sun fade out with depth (12-02) ----
+            #include "Assets/ShaftAttack/Shaders/ShaftDark.hlsl"
+            Light DigbyMainLight() { Light l = GetMainLight(); return l; }
+            Light DigbyMainLight(float4 shadowCoord) { Light l = GetMainLight(shadowCoord); return l; }
+            Light DigbyMainLight(float4 shadowCoord, float3 positionWS, half4 shadowMask) { Light l = GetMainLight(shadowCoord, positionWS, shadowMask); l.color *= ShaftSun(positionWS); return l; }
+            Light DigbyMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor) { Light l = GetMainLight(inputData, shadowMask, aoFactor); l.color *= ShaftSun(inputData.positionWS); return l; }
+            #define GetMainLight DigbyMainLight
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            half4 DigbyFragmentPBR(InputData inputData, SurfaceData surfaceData)
+            {
+                surfaceData.occlusion *= ShaftSky(inputData.positionWS);
+                return UniversalFragmentPBR(inputData, surfaceData);
+            }
+            #define UniversalFragmentPBR DigbyFragmentPBR
             // ----
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             ENDHLSL

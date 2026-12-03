@@ -375,6 +375,7 @@ namespace ShaftAttack
                 scaleNow = armsScale;
                 rightGrip.Clear();
                 leftGrip.Clear();
+                foreach (GunModel gm in models.Values) if (gm != null) gm.handShift = Vector3.zero;
             }
 
             // ---- where the gun goes, in camera space
@@ -406,16 +407,14 @@ namespace ShaftAttack
             right.ResetPose();
             Vector3 hp;
             Quaternion hr;
-            right.HandForGrip(shown.grip.position, GunModel.HandOn(shown.grip), out hp, out hr);
+            right.HandForGrip(shown.HandPoint, GunModel.HandOn(shown.grip), out hp, out hr);
             PlaceShoulder(right, rightShoulder, hp);
             right.Solve(hp, hr, ct.TransformDirection(rightElbow), 1f);
             HandPose g;
             if (!rightGrip.TryGetValue(shown, out g))
             {
                 // the first time this gun is in the hand: close the fingers round its grip, index finger on the trigger
-                List<Vector3> tris = GripSolver.TrianglesNear(shown, shown.grip.position, 0.24f * right.hand.lossyScale.x);
-                g = GripSolver.Wrap(right, tris, HandPose.WideOpen(), new[] { true, false, true, true, true });
-                GripSolver.AimIndex(right, g, GripSolver.TriggerPoint(shown));
+                g = GripSolver.GripFor(right, shown, shown.grip, true);   // also sets where the hand sits on it
                 rightGrip[shown] = g;
             }
             if (trig > 0f && gun == cur)
@@ -445,8 +444,7 @@ namespace ShaftAttack
                 HandPose lg;
                 if (!leftGrip.TryGetValue(shown, out lg) && leftHold >= 0.99f)
                 {
-                    List<Vector3> tris = GripSolver.TrianglesNear(shown, shown.foregrip.position, 0.22f * left.hand.lossyScale.x);
-                    lg = GripSolver.Wrap(left, tris, HandPose.WideOpen(), new[] { true, true, true, true, true });
+                    lg = GripSolver.GripFor(left, shown, shown.foregrip, false);
                     leftGrip[shown] = lg;
                 }
                 left.SetHand(lg != null ? HandPose.Lerp(HandPose.Open(), lg, leftHold) : HandPose.Open(), 1f);

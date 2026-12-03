@@ -8,10 +8,14 @@ namespace ShaftAttack
     /// Digby's body holding his guns (what other players see; you see it in the third-person test view and in your
     /// shadow). Each frame, after the animation:
     ///   one-handed gun   right arm stretched out toward where you aim
-    ///   two-handed gun   (11-16, Jack: "Low at the hip") held low at his right hip, beside his belly. His belly
-    ///                    sticks out about half a metre in front of his hips and his arms are short, so his left hand
-    ///                    can't get round it to the front grip (measured in Play mode): by default the left arm keeps
-    ///                    its own animation (Left Hand On Gun turns the reach back on, for a shorter gun)
+    ///   two-handed gun   (11-17, Jack: both hands on every gun but the pistol) held up at his chest with both
+    ///                    hands, the stock against his chest, the chest turned 20 degrees right, the left hand on the
+    ///                    magazine. His belly / chest sticks out half a metre and his arms are short: lower or further
+    ///                    out and the hands can't reach (measured in Play mode, 160 positions). 11-16 it was one-handed
+    ///                    at the hip; Left Hand On Gun off gives that back. When he moves about (running, sliding,
+    ///                    jumping) the hold goes with his shoulders, and leaning forward it tips down with his chest, so
+    ///                    the gun stays at his chest instead of coming up to his face; if a hand still can't reach, the
+    ///                    gun comes back toward him until both can
     /// (two-bone IK on top of the running / jumping animation, so the legs keep doing their thing). The fingers close
     /// round the gun's grip (GripSolver) and the trigger finger squeezes the trigger with each shot; the gun kicks back.
     /// The gun follows his body with a little lag and bob, so it moves with him instead of hanging stiff in the air.
@@ -32,23 +36,42 @@ namespace ShaftAttack
         public float oneHandDown = 0.16f;
         public float oneHandIn = -0.16f;
 
-        [Header("Two-handed, low at the hip (metres from his hips, his own right / forward / up)")]
-        [Tooltip("Where his right hand holds the grip: to his right (out beside his belly)...")]
-        public float hipRight = 0.44f;
-        [Tooltip("...in front of him...")]
-        public float hipForward = 0.3f;
-        [Tooltip("...and above his hips (about belt height).")]
-        public float hipUp = 0.15f;
-        [Tooltip("The barrel points this much across him, to his left (degrees).")]
-        public float hipYawIn = 4f;
-        [Tooltip("Left hand on the front grip. Off by default: it can't reach round his belly without going through it.")]
-        public bool leftHandOnGun = false;
-        [Tooltip("Share of your look up / down the barrel follows (it's a hip hold, not aimed down the sights).")]
-        public float hipPitchFollow = 0.45f;
+        [Header("Two-handed: both hands on the gun, up at his chest (metres from his hips: his right / up / forward)")]
+        [Tooltip("Where his right hand holds the grip (11-17, picked from 160 positions measured in Play mode: lower or " +
+                 "further out and his short arms can't reach round his belly / chest): to his right of his middle...")]
+        public float holdRight = 0.12f;
+        [Tooltip("...above his hips...")]
+        public float holdUp = 0.52f;
+        [Tooltip("...and in front of them: just in front of his chest, the stock against it.")]
+        public float holdForward = 0.52f;
+        [Tooltip("How much the hold goes with his shoulders when he moves about (leaning forward running, back sliding, " +
+                 "rising jumping): 1 = all of it, so his arms reach it like standing still; 0 = fixed above his hips.")]
+        [Range(0f, 1f)] public float followShoulders = 1f;
+        [Tooltip("Leaning forward (running) the hold tips down with his chest by this share, so the gun stays low at his " +
+                 "chest instead of coming up to his face.")]
+        [Range(0f, 1f)] public float leanTip = 1f;
+        [Tooltip("Leaning back (sliding) it tips up by this share, so the gun stays off his belly without coming up to his face.")]
+        [Range(0f, 1f)] public float leanBackTip = 0.5f;
+        [Tooltip("Share of that tip the gun's muzzle takes too (dips a little running, lifts a little sliding).")]
+        [Range(0f, 1f)] public float gunTip = 0.5f;
+        [Tooltip("When a hand can't reach its place on the gun (he leans, twists or slides away from it), the gun comes " +
+                 "back toward his shoulders until both can, instead of a hand letting go of it.")]
+        public bool keepInReach = true;
+        [Tooltip("The barrel points this much across him, to his left (degrees), toward his left hand.")]
+        public float holdYawIn = 15f;
+        [Tooltip("Share of your look up / down the barrel follows.")]
+        public float holdPitchFollow = 0.45f;
         [Tooltip("Most the barrel tips up or down (degrees).")]
-        public float hipPitchMax = 25f;
-        [Tooltip("If his left hand can't reach the Foregrip it slides back along the gun, at most this far (metres).")]
+        public float holdPitchMax = 25f;
+        [Tooltip("Left hand on the front grip (11-17, Jack: both hands on every gun but the pistol).")]
+        public bool leftHandOnGun = true;
+        [Tooltip("If his left hand can't reach the Foregrip it slides back along the gun, at most this far (metres): on " +
+                 "the rifle that's the magazine.")]
         public float leftSlideBack = 0.16f;
+        [Tooltip("Which way his elbows point while holding a gun (his right / up / forward): down and a little out keeps " +
+                 "the upper arms from twisting.")]
+        public Vector3 rightElbow = new Vector3(0.6f, -1f, -0.3f);
+        public Vector3 leftElbow = new Vector3(-0.7f, -0.9f, -0.1f);
 
         [Header("Feel")]
         [Tooltip("How quickly the gun follows his body (per second). Lower = heavier, more swing.")]
@@ -60,6 +83,9 @@ namespace ShaftAttack
         [Tooltip("Starting, stopping, jumping and landing push the gun the other way: metres per second of push per " +
                  "m/s of change in his speed. The spring brings it back.")]
         public float swing = 0.025f;
+        [Tooltip("Share of a shot's kick back a two-handed gun gets: its stock is against his chest, so it can't go far " +
+                 "back (the full kick pushed it into his chest).")]
+        [Range(0f, 1f)] public float twoHandKickBack = 0.4f;
 
         [Header("Holsters (his own right / up / forward)")]
         [Tooltip("One-handed guns hang at his right hip: where the grip sits, from his hips (metres).")]
@@ -87,6 +113,8 @@ namespace ShaftAttack
         private FirstPersonBody body;
         private Transform frame;
         private Transform hips, chest;
+        private Vector3 shoulderRest;       // the middle of his shoulders from his hips in his rest pose (right/up/forward, m)
+        private Vector3 chestUp;            // the chest bone's own axis that points straight up in his rest pose
         private Transform gripBone;
         private Transform hipStow, backStow;
         private ArmChain right, left;
@@ -108,6 +136,18 @@ namespace ShaftAttack
         public GunModel InHand { get { return inHand; } }
         public float HoldWeight { get; private set; }
         public float LeftWeight { get { return leftWeight; } }
+        /// <summary>How far the left hand is from where it wanted to be (it can't reach) and how far back along the gun it
+        /// slid, metres (for testing).</summary>
+        public float LeftMiss { get; private set; }
+        public float RightMiss { get; private set; }
+        public float LeftSlide { get; private set; }
+        /// <summary>How far the middle of his shoulders has moved from his rest pose this frame, from his hips (his right /
+        /// up / forward, metres).</summary>
+        public Vector3 ShoulderShift { get; private set; }
+        /// <summary>How far his chest is tipped from his rest pose this frame (degrees: forward, to his right).</summary>
+        public Vector2 ChestTilt { get; private set; }
+        /// <summary>How far the gun was brought back toward his shoulders this frame so both hands reach it (metres).</summary>
+        public float ReachShift { get; private set; }
 
         private void Awake()
         {
@@ -124,6 +164,12 @@ namespace ShaftAttack
             left = ArmChain.Find(transform, "Left", "LeftGrip");
             if (right != null) right.CaptureRest();          // still the rest pose: the Animator hasn't run yet
             if (left != null) left.CaptureRest();
+            if (hips != null && right != null && left != null)
+            {
+                Vector3 m0 = (right.upper.position + left.upper.position) * 0.5f - hips.position;
+                shoulderRest = new Vector3(Vector3.Dot(m0, frame.right), m0.y, Vector3.Dot(m0, frame.forward));
+            }
+            if (chest != null) chestUp = Quaternion.Inverse(chest.rotation) * Vector3.up;
             // holsters, placed in his rest pose and carried by his hips / chest from then on
             hipStow = MakeStow("Holster_Hip", hips, hipHolster, hipMuzzle, hipTop);
             backStow = MakeStow("Holster_Back", chest, backHolster, backMuzzle, backTop);
@@ -230,7 +276,8 @@ namespace ShaftAttack
             GunDefinition cur = loadout.CurrentGun;
             GunDefinition prev = loadout.GunIn(loadout.PreviousSlot);
             float p = loadout.DrawProgress;
-            if (driver != null) driver.SetGunHold(cur == null ? 0 : cur.hands == GunDefinition.Hands.Two ? 2 : 1);
+            if (driver != null)   // 2 turns his chest for the left hand's reach: only when it really goes on the gun
+                driver.SetGunHold(cur == null ? 0 : cur.hands == GunDefinition.Hands.Two && leftHandOnGun ? 2 : 1);
             if (cur != null && pickaxe != null && pickaxe.InHand) pickaxe.SetInHand(false);   // switched mid-dig: back it goes
 
             // ---- what the right hand is doing this frame
@@ -303,12 +350,35 @@ namespace ShaftAttack
             Quaternion targetRot;
             if (twoHands && left != null && hips != null)
             {
-                float pitch = Mathf.Clamp(Vector3.SignedAngle(flat, aimFwd, sideR) * hipPitchFollow, -hipPitchMax, hipPitchMax);
-                Vector3 dir = Quaternion.AngleAxis(-hipYawIn, Vector3.up) * flat;
+                float pitch = Mathf.Clamp(Vector3.SignedAngle(flat, aimFwd, sideR) * holdPitchFollow, -holdPitchMax, holdPitchMax);
+                Vector3 dir = Quaternion.AngleAxis(-holdYawIn, Vector3.up) * flat;
                 Vector3 r2 = Vector3.Cross(Vector3.up, dir);
                 dir = Quaternion.AngleAxis(pitch, r2) * dir;
                 targetRot = Quaternion.LookRotation(dir, Vector3.ProjectOnPlane(Vector3.up, dir));
-                targetPos = hips.position + (sideR * hipRight + flat * hipForward + Vector3.up * hipUp) * s;
+                Vector3 hold = (sideR * holdRight + flat * holdForward + Vector3.up * holdUp) * s;
+                targetPos = hips.position + hold;
+                if (followShoulders > 0f)
+                {
+                    // he moves about (leaning forward running, back sliding, rising jumping): the hold goes with his
+                    // shoulders, so his arms reach it like standing still, and tips with his chest (all the way leaning
+                    // forward, so the gun stays low at his chest; half leaning back, so it stays off his belly). Fixed
+                    // above his hips, running brought his head down onto the gun and jumping or sliding his arms
+                    // couldn't reach it
+                    Vector3 restMid = sideR * shoulderRest.x + Vector3.up * shoulderRest.y + flat * shoulderRest.z;
+                    Vector3 mid = (right.upper.position + left.upper.position) * 0.5f;
+                    float lean = 0f;
+                    if (chest != null)
+                    {
+                        Vector3 u = chest.rotation * chestUp;
+                        lean = Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(u, sideR), sideR);
+                        ChestTilt = new Vector2(lean, -Vector3.SignedAngle(Vector3.up, Vector3.ProjectOnPlane(u, flat), flat));
+                    }
+                    float down = lean >= 0f ? Mathf.Min(lean, 60f) * leanTip : Mathf.Max(lean, -60f) * leanBackTip;
+                    targetPos = Vector3.Lerp(targetPos, mid + Quaternion.AngleAxis(down, sideR) * (hold - restMid), followShoulders);
+                    targetRot = Quaternion.AngleAxis(down * gunTip * followShoulders, sideR) * targetRot;
+                    Vector3 shift = mid - hips.position - restMid;
+                    ShoulderShift = new Vector3(Vector3.Dot(shift, sideR), shift.y, Vector3.Dot(shift, flat));
+                }
             }
             else
             {
@@ -350,7 +420,7 @@ namespace ShaftAttack
             Quaternion holdRotWorld = frame.rotation * holdRot;
             Vector3 gunFwd = holdRotWorld * Vector3.forward;
             Vector3 gunRight = holdRotWorld * Vector3.right;
-            Vector3 heldPos = holdWorld - gunFwd * kickBack * s * 1.5f;
+            Vector3 heldPos = holdWorld - gunFwd * kickBack * s * 1.5f * (twoHands ? twoHandKickBack : 1f);
             Quaternion heldRot = Quaternion.AngleAxis(-kickUp, gunRight) * holdRotWorld;
 
             // ---- the right hand's target: the holster, the hold, or on the way between
@@ -370,11 +440,18 @@ namespace ShaftAttack
             }
             else
             {
-                gripPos = Vector3.Lerp(stowGrip, heldPos, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 0.12f * s;
+                // on the way it arcs up, and out to his side for the back holster, so the gun goes round his belly
+                // instead of through it
+                float arc = Mathf.Sin(k * Mathf.PI);
+                gripPos = Vector3.Lerp(stowGrip, heldPos, k) + Vector3.up * arc * 0.12f * s +
+                          (st == backStow ? sideR * arc * 0.22f * s : Vector3.zero);
                 gripRot = Quaternion.Slerp(stowRot, heldRot, k);
                 w = putting ? Mathf.Clamp01(t / 0.25f) : 1f;                // putting away: the arm lets go at the end
             }
             HoldWeight = carrying ? k : 0f;
+            bool throwing = driver != null && driver.ThrowActive;
+            bool leftOn = leftHandOnGun && twoHands && carrying && !putting && k > 0.6f && !throwing;
+            leftWeight = Mathf.MoveTowards(leftWeight, leftOn ? 1f : 0f, dt / 0.1f);
 
             // place the gun at the target first and note where its markers end up, then the arms reach for them (note
             // them first: the gun hangs on his right hand, so it moves when the right arm does)
@@ -394,24 +471,34 @@ namespace ShaftAttack
                     foreRot = GunModel.HandOn(m.foregrip);
                     foreBack = -m.foregrip.forward;
                 }
-                right.HandForGrip(m.grip.position, GunModel.HandOn(m.grip), out hp, out hr);
+                right.HandForGrip(m.HandPoint, GunModel.HandOn(m.grip), out hp, out hr);
+                ReachShift = 0f;
+                if (keepInReach && !putting)
+                {
+                    // his arms are short: if he leans, twists or slides away from the hold so a hand can't reach its
+                    // place on the gun, the gun comes back toward his shoulders until both can (not a hand letting go)
+                    Vector3 d = ReachFix(hp, hasFore && left != null ? leftWeight : 0f, forePos, foreRot, foreBack, s);
+                    m.transform.position += d;
+                    forePos += d;
+                    hp += d;
+                    ReachShift = d.magnitude;
+                }
             }
             else
-                right.HandForGrip(m.grip.position, GunModel.HandOn(m.grip), out hp, out hr);
-            Vector3 pole = sideR * 0.6f - Vector3.up + -flat * 0.3f;
+                right.HandForGrip(m.HandPoint, GunModel.HandOn(m.grip), out hp, out hr);
+            Vector3 pole = sideR * rightElbow.x + Vector3.up * rightElbow.y + flat * rightElbow.z;
             right.Solve(hp, hr, pole, w);
+            RightMiss = w >= 1f ? Vector3.Distance(right.hand.position, hp) : 0f;
 
             // fingers: closed round the grip (solved once per gun), trigger finger on the trigger
             float trig = shooter != null && carrying && !putting && t >= 1f ? shooter.TriggerAmount : 0f;
             if (carrying && w > 0f)
             {
-                inHand.PlaceByGrip(gripBone.position, gripBone.rotation * GunModel.ToHand);
+                inHand.PlaceByHand(gripBone.position, gripBone.rotation * GunModel.ToHand);
                 HandPose g;
                 if (!rightGrip.TryGetValue(m, out g))
                 {
-                    List<Vector3> tris = GripSolver.TrianglesNear(m, m.grip.position, 0.24f * s);
-                    g = GripSolver.Wrap(right, tris, HandPose.WideOpen(), new[] { true, false, true, true, true });
-                    GripSolver.AimIndex(right, g, GripSolver.TriggerPoint(m));
+                    g = GripSolver.GripFor(right, m, m.grip, true);       // also sets where the hand sits on it
                     rightGrip[m] = g;
                 }
                 HandPose hpose = g;
@@ -429,9 +516,6 @@ namespace ShaftAttack
             if (inHand != null) inHand.SetTrigger(trig, gun.triggerTravel);
 
             // ---- left hand on the front grip (two-handed, once the gun is up)
-            bool throwing = driver != null && driver.ThrowActive;
-            bool leftOn = leftHandOnGun && twoHands && carrying && !putting && k > 0.6f && !throwing;
-            leftWeight = Mathf.MoveTowards(leftWeight, leftOn ? 1f : 0f, dt / 0.1f);
             if (left != null && leftWeight > 0f && hasFore && inHand != null)
             {
                 // the gun has been moved by the right arm: read its front grip again
@@ -447,12 +531,13 @@ namespace ShaftAttack
                 for (int i = 0; i < 8 && Vector3.Distance(left.upper.position, lp + foreBack * slide) > reach && slide < max; i++)
                     slide = Mathf.Min(max, slide + max / 6f);
                 lp += foreBack * slide;
-                left.Solve(lp, lr, -sideR * 0.7f - Vector3.up * 0.8f - flat * 0.1f, leftWeight);
+                left.Solve(lp, lr, sideR * leftElbow.x + Vector3.up * leftElbow.y + flat * leftElbow.z, leftWeight);
+                LeftMiss = Vector3.Distance(left.hand.position, lp);
+                LeftSlide = slide;
                 HandPose lg;
                 if (!leftGrip.TryGetValue(m, out lg))
                 {
-                    List<Vector3> tris = GripSolver.TrianglesNear(m, m.foregrip.position, 0.22f * s);
-                    lg = GripSolver.Wrap(left, tris, HandPose.WideOpen(), new[] { true, true, true, true, true });
+                    lg = GripSolver.GripFor(left, m, m.foregrip, false);
                     leftGrip[m] = lg;
                 }
                 left.SetHand(lg, leftWeight);
@@ -460,6 +545,34 @@ namespace ShaftAttack
 
             if (body != null) body.SetArmsHidden(!third && w > 0f, !third && leftWeight > 0f);
             if (third && shooter != null && carrying && !putting) shooter.SetMuzzle(m.muzzle, null);
+        }
+
+        /// <summary>How far to move the gun so his right hand reaches the grip and his left (weight lw) the front grip,
+        /// slid back along the gun as far as it may go: pulled toward each shoulder in turn until both are in reach.</summary>
+        private Vector3 ReachFix(Vector3 hp, float lw, Vector3 forePos, Quaternion foreRot, Vector3 foreBack, float s)
+        {
+            Vector3 d = Vector3.zero;
+            Vector3 sR = right.upper.position, sL = Vector3.zero, lp = Vector3.zero;
+            float rR = right.Reach * 0.98f, rL = 0f;
+            if (lw > 0f)
+            {
+                Quaternion lr;
+                left.HandForGrip(forePos, foreRot, out lp, out lr);
+                lp += foreBack * leftSlideBack * s;
+                sL = left.upper.position;
+                rL = left.Reach * 0.98f;
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 e = hp + d - sR;
+                float over = e.magnitude - rR;
+                if (over > 0f) d -= e.normalized * over;
+                if (lw <= 0f) break;
+                e = lp + d - sL;
+                over = e.magnitude - rL;
+                if (over > 0f) d -= e.normalized * over * lw;
+            }
+            return d;
         }
 
         /// <summary>Extra curl of the index finger's three joints at a full trigger pull (degrees).</summary>

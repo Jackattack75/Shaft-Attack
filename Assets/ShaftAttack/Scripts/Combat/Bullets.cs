@@ -174,7 +174,12 @@ namespace ShaftAttack
                 if (terrain != null && hit.collider.GetComponent<TerrainChunk>() != null)
                 {
                     rock = terrain.ColorAt(hit.point - hit.normal * 0.1f);
-                    if (s.digRadius > 0f) terrain.Dig(hit.point + s.direction * s.digInset, s.digRadius);
+                    if (s.digRadius > 0f)
+                    {
+                        // harder rock further down takes smaller bites (12-02)
+                        float scale = terrain.DigScaleAt(hit.point - hit.normal * 0.1f);
+                        terrain.Dig(hit.point + s.direction * (s.digInset * scale), terrain.BiteRadius(s.digRadius, scale));
+                    }
                 }
                 ImpactFX.Rock(hit.point, hit.normal, s.direction, rock);
             }

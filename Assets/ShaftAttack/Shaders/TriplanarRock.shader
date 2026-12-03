@@ -19,6 +19,11 @@
 //    leaning the same way, which tiled into a faint crosshatch on big flat walls.
 //  - Large-scale variation (_MacroStrength): slow light/dark and warm/cool drift from world-space
 //    noise that never repeats. The textures themselves are kept flat at that scale on purpose.
+//
+// Underground it's dark (12-02): the sky's light (ambient and reflections) and the sun fade out with
+// depth below the ground (Shaders/ShaftDark.hlsl, set by SmoothTerrain), so only lamps light the
+// caves. A lamp right up against the rock can't burn it white either: no point or spot light puts
+// more than SA_NEAR_LIGHT_CAP on it, so the wall you're digging stays readable.
 
 Shader "ShaftAttack/Triplanar Rock"
 {
@@ -72,6 +77,28 @@ Shader "ShaftAttack/Triplanar Rock"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            // ---- dark underground, and near lights capped (12-02). URP's own light functions get twins that
+            // fade the sun with depth and cap lamps, and Lighting.hlsl (included after) calls the twins.
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"
+            #include "Assets/ShaftAttack/Shaders/ShaftDark.hlsl"
+            #define SA_NEAR_LIGHT_CAP 1.6
+            Light SA_CapLight(Light light)
+            {
+                half peak = max(light.color.r, max(light.color.g, light.color.b)) * light.distanceAttenuation;
+                if (peak > SA_NEAR_LIGHT_CAP) light.distanceAttenuation *= SA_NEAR_LIGHT_CAP / peak;
+                return light;
+            }
+            Light SA_AdditionalLight(uint i, float3 positionWS) { return SA_CapLight(GetAdditionalLight(i, positionWS)); }
+            Light SA_AdditionalLight(uint i, float3 positionWS, half4 shadowMask) { return SA_CapLight(GetAdditionalLight(i, positionWS, shadowMask)); }
+            Light SA_AdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor) { return SA_CapLight(GetAdditionalLight(i, inputData, shadowMask, aoFactor)); }
+            Light SA_MainLight() { return GetMainLight(); }
+            Light SA_MainLight(float4 shadowCoord) { return GetMainLight(shadowCoord); }
+            Light SA_MainLight(float4 shadowCoord, float3 positionWS, half4 shadowMask) { Light l = GetMainLight(shadowCoord, positionWS, shadowMask); l.color *= ShaftSun(positionWS); return l; }
+            Light SA_MainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor) { Light l = GetMainLight(inputData, shadowMask, aoFactor); l.color *= ShaftSun(inputData.positionWS); return l; }
+            #define GetAdditionalLight SA_AdditionalLight
+            #define GetMainLight SA_MainLight
+            // ----
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_BaseMap);
@@ -283,7 +310,7 @@ Shader "ShaftAttack/Triplanar Rock"
                 surfaceData.metallic = 0.0;
                 surfaceData.specular = half3(0, 0, 0);
                 surfaceData.smoothness = _Smoothness;
-                surfaceData.occlusion = 1.0;
+                surfaceData.occlusion = ShaftSky(IN.positionWS);     // the sky's light fades out underground
                 surfaceData.emission = half3(0, 0, 0);
                 surfaceData.alpha = 1.0;
                 surfaceData.normalTS = half3(0, 0, 1);

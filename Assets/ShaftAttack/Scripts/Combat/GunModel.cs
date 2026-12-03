@@ -32,6 +32,21 @@ namespace ShaftAttack
             return marker.rotation * ToHand;
         }
 
+        /// <summary>Where on the Grip marker the hand's grip bone sits (marker axes: x right, y up the handle,
+        /// z forward; world metres). Set once by GripSolver.GripFor (v7, 11-17) so his fingers close round the
+        /// handle; zero until then.</summary>
+        [System.NonSerialized] public Vector3 handShift;
+
+        /// <summary>The point a hand's grip bone goes to: the Grip marker moved by handShift.</summary>
+        public Vector3 HandPoint { get { return grip.position + grip.rotation * handShift; } }
+
+        /// <summary>PlaceByGrip for a hand: the gun goes so its HandPoint lands on pos (rot = the marker's rotation,
+        /// gripBone.rotation * ToHand).</summary>
+        public void PlaceByHand(Vector3 pos, Quaternion rot)
+        {
+            PlaceByGrip(pos - rot * handShift, rot);
+        }
+
         private Quaternion triggerRest;
         private float triggerSign = 1f;
         private Transform flash;

@@ -20,8 +20,8 @@ namespace ShaftAttack
         [Tooltip("Colour of the rock. Deeper layers should be darker.")]
         public Color color = new Color(0.48f, 0.37f, 0.25f);
 
-        [Tooltip("How tough this rock is. Nothing reads it yet - it's here so the pickaxe, guns and " +
-                 "ammo payout can all hang off one number later.")]
+        [Tooltip("How tough this rock is. The pickaxe and bullets take smaller bites out of harder rock (Harder Rock " +
+                 "Deeper on the terrain); the ammo payout can hang off it later too.")]
         public float hardness = 1f;
 
         [Tooltip("Optional material override, used exactly as-is, instead of the generated one.")]
@@ -64,6 +64,19 @@ namespace ShaftAttack
     /// destructible edit can be networked as nothing more than (position, radius).
     ///
     /// After every dig, any rock left floating with nothing holding it up is removed.
+    ///
+    /// CAVES (12-02, Jack: big caves, from the surface down to the deep, fully random; later that day: no arena, caves
+    /// that vary a lot in width, and a world 2x wider and 3x deeper with ~25 m layers). Every match builds new ones from
+    /// one seed (MatchSeed; the ground's bumps use it too), so online every player can build the same world from a
+    /// single number. Each cave system opens on the ground, ramps down and wanders down through the layers to a big
+    /// room in the Deeprock. Each has its own usual width (narrow squeezes up to huge), opens out into caverns on the
+    /// way and sends off side passages that end in rooms. See BuildCaves.
+    ///
+    /// HARDER ROCK DEEPER (12-02): the pickaxe and bullets take smaller bites out of the harder layers further down
+    /// (DigScaleAt / BiteRadius), so digging slows down the deeper you go. Bombs blast the same everywhere.
+    ///
+    /// DARK UNDERGROUND (12-02): daylight fades out below the ground, so the caves are lit only by the miners'
+    /// headlamps. The rock and Digby Lit shaders read _ShaftDark (Shaders/ShaftDark.hlsl), which this sets.
     ///
     /// Performance:
     ///  - A fragment is skipped as soon as it provably can't be the nearest one to a sample, and
@@ -130,6 +143,68 @@ namespace ShaftAttack
         public bool carveArena = true;
         public Vector3 arenaCenter = new Vector3(32f, 12f, 32f);
         public Vector3 arenaRadii = new Vector3(15f, 7f, 15f);
+
+        [Header("Caves (new every match)")]
+        [Tooltip("Big caves that open on the ground and wander down through the layers into the deep rock. Different " +
+                 "every match (Jack, 12-02: big caves, surface to the deep, fully random, widths that vary a lot).")]
+        public bool carveCaves = true;
+        [Tooltip("0 = a new map every match. Any other number always builds the same caves and ground bumps: the " +
+                 "Console prints each match's seed, so you can bring back a map you liked. Online, the host will pick it.")]
+        public int caveSeed = 0;
+        [Range(0, 12)]
+        [Tooltip("Cave systems, each with its own opening on the ground.")]
+        public int caveCount = 5;
+        [Tooltip("How wide the passages can be, metres (narrowest, widest). Each cave system gets its own usual width " +
+                 "in this range (narrow-to-medium ones more often than huge), drifts a bit either side of it, opens out " +
+                 "into caverns about twice as wide and sometimes squeezes down. Digby is about 1 m wide.")]
+        public Vector2 caveWidth = new Vector2(3.5f, 14f);
+        [Tooltip("How wide the rooms are where a cave ends, metres. Side passages end in smaller ones.")]
+        public Vector2 caveRoomWidth = new Vector2(12f, 22f);
+        [Range(0.4f, 1f)]
+        [Tooltip("How tall a passage is compared with how wide (1 = as tall as it's wide).")]
+        public float caveHeight = 0.8f;
+        [Range(0f, 0.8f)]
+        [Tooltip("How much of the round bottom is filled in to a flat floor you can run and slide along.")]
+        public float caveFlatFloor = 0.35f;
+        [Range(0, 6)]
+        [Tooltip("Most side passages per cave (each gets 1 up to this many). Each one ends in a room.")]
+        public int caveBranches = 3;
+        [Range(0f, 1f)]
+        [Tooltip("Only with Carve Arena on: the chance that a cave breaks into the arena on its way down.")]
+        public float caveArenaLink = 0.5f;
+        [Tooltip("Height range (metres above the bottom of the world) the caves end at: down in the Deeprock.")]
+        public Vector2 caveDeepEnd = new Vector2(8f, 24f);
+        [Range(0f, 1f)]
+        [Tooltip("How much the passages wind about.")]
+        public float caveWiggle = 0.5f;
+        [Tooltip("No cave opens, or runs close under the ground, within this many metres of where a player or the " +
+                 "test target is standing when the world is built.")]
+        public float caveKeepClear = 10f;
+
+        [Header("Harder rock deeper (12-02)")]
+        [Range(0f, 2f)]
+        [Tooltip("How much smaller the pickaxe's and bullets' bites get in harder rock: bite = 1 / hardness ^ this. " +
+                 "0 = the same everywhere; 1 = Sandstone 0.6x, Greystone 0.4x, Deeprock 0.3x the size of a Topsoil " +
+                 "bite. Bombs aren't affected.")]
+        public float hardnessEffect = 1f;
+        [Tooltip("The smallest a bite can get (radius, metres). Smaller than about 0.6 barely shows at 0.5 m voxels.")]
+        public float minDigRadius = 0.6f;
+
+        [Header("Dark underground (12-02)")]
+        [Tooltip("Daylight fades out below the ground, so caves and deep holes are dark and only lamps light them " +
+                 "(Jack, 12-02: no light unless the miner's headlamp points there, sort of dark).")]
+        public bool darkUnderground = true;
+        [Range(0f, 0.5f)]
+        [Tooltip("How much of the sky's light is left deep down. 0 = pitch black away from a lamp; a little lets you " +
+                 "just make out shapes.")]
+        public float caveAmbient = 0.12f;
+        [Tooltip("How far below the lowest ground (metres) it starts getting dark.")]
+        public float darkStart = 1.5f;
+        [Tooltip("Over how many metres below that the sky's light fades out.")]
+        public float darkDepth = 8f;
+        [Tooltip("Over how many metres the sunlight fades out. The sun's shadows already stop most of it; this stops " +
+                 "the rest (rock further from the camera than the shadows reach).")]
+        public float sunDepth = 4f;
 
         [Header("Digging - how rock breaks")]
         [Tooltip("Nothing below this height can be dug, so the world always has a floor.")]
@@ -209,6 +284,43 @@ namespace ShaftAttack
         public int LayerCount { get { return layerMaterials != null ? layerMaterials.Length : 1; } }
         public Material[] LayerMaterials { get { return layerMaterials; } }
 
+        /// <summary>The seed this match's world (caves, ground bumps) was built from.</summary>
+        public int MatchSeed { get; private set; }
+        /// <summary>One line about this match's caves (for the Console and tests).</summary>
+        public string CaveSummary { get; private set; }
+        public float CaveMs { get; private set; }
+        /// <summary>The world's size in metres.</summary>
+        public Vector3 WorldSize { get { return new Vector3((sx - 1) * voxelSize, (sy - 1) * voxelSize, (sz - 1) * voxelSize); } }
+        public int CavePathCount { get { return cavePaths.Count; } }
+        /// <summary>0 = a cave from the ground down, 1 = a side passage, 2 = a passage into the arena.</summary>
+        public int CavePathKind(int i) { return caveKinds[i]; }
+
+        /// <summary>The middle line of cave passage i: x, y, z in world space, w = half its width.</summary>
+        public Vector4[] CavePathNodes(int i)
+        {
+            CaveNode[] n = cavePaths[i];
+            Vector4[] o = new Vector4[n.Length];
+            for (int k = 0; k < n.Length; k++)
+            {
+                Vector3 p = transform.TransformPoint(n[k].p);
+                o[k] = new Vector4(p.x, p.y, p.z, n[k].r);
+            }
+            return o;
+        }
+
+        /// <summary>A point along cave passage i (t 0 = where it starts, 1 = its far end) in world space, which way the
+        /// passage heads there, and half its width.</summary>
+        public Vector3 CavePathPoint(int i, float t, out Vector3 forward, out float radius)
+        {
+            CaveNode[] n = cavePaths[i];
+            float f = Mathf.Clamp01(t) * (n.Length - 1);
+            int k = Mathf.Min(n.Length - 2, (int)f);
+            float u = f - k;
+            forward = transform.TransformDirection(n[k + 1].p - n[k].p).normalized;
+            radius = Mathf.Lerp(n[k].r, n[k + 1].r, u);
+            return transform.TransformPoint(Vector3.Lerp(n[k].p, n[k + 1].p, u));
+        }
+
         private const float SolidValue = 1f;
         private const float AirValue = -1f;
         private const float ClampValue = 4f;
@@ -262,6 +374,12 @@ namespace ShaftAttack
         private int[] floodQueue;
         private int markCounter;
 
+        // Caves: each passage's middle line (terrain space) and what it is, kept for the gizmos and tests.
+        private readonly List<CaveNode[]> cavePaths = new List<CaveNode[]>();
+        private readonly List<int> caveKinds = new List<int>();
+        private uint caveRng;
+        private float[] groundHeights;      // the ground's height per column, from the last Generate
+
         /// <summary>
         /// The four bands, surface to bedrock, each darker than the one above. Used both as the
         /// inspector default and as the fallback if the array ever comes back empty.
@@ -281,6 +399,7 @@ namespace ShaftAttack
         {
             Instance = this;
             byDistance = CompareByDistance;
+            ApplyDarkness();
 
             sx = chunksX * cellsPerChunk + 1;
             sy = chunksY * cellsPerChunk + 1;
@@ -293,12 +412,21 @@ namespace ShaftAttack
             Generate();
             BuildChunks();
             GenerationMs = (float)watch.Elapsed.TotalMilliseconds;
-            Debug.Log("[Terrain] Built " + (chunksX * chunksY * chunksZ) + " chunks, " +
+            Debug.Log("[Terrain] Built " + WorldSize.x.ToString("0") + " x " + WorldSize.y.ToString("0") + " x " +
+                      WorldSize.z.ToString("0") + " m (" + (chunksX * chunksY * chunksZ) + " chunks), " +
                       layerMaterials.Length + " rock layers, in " + GenerationMs.ToString("0") + " ms");
+        }
+
+        /// <summary>Everyone onto the ground: they're placed by hand in the scene, which can be inside the rock or high
+        /// above it now that the world is built at the start of the match.</summary>
+        private void Start()
+        {
+            LiftOntoGround();
         }
 
         private void OnDestroy()
         {
+            Shader.SetGlobalVector(ShaftDarkId, Vector4.zero);      // no darkness in a scene without this terrain
             for (int i = 0; i < ownedMaterials.Count; i++)
                 if (ownedMaterials[i] != null) Destroy(ownedMaterials[i]);
             ownedMaterials.Clear();
@@ -378,6 +506,8 @@ namespace ShaftAttack
         /// </summary>
         private void OnValidate()
         {
+            if (Application.isPlaying) ApplyDarkness();
+
             if (triplanarShader == null)
                 triplanarShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/ShaftAttack/Shaders/TriplanarRock.shader");
 
@@ -460,12 +590,42 @@ namespace ShaftAttack
             return 0;
         }
 
-        /// <summary>How tough the rock is at a world point. Nothing uses this yet.</summary>
+        /// <summary>How tough the rock is at a world point (its layer's hardness).</summary>
         public float HardnessAt(Vector3 worldPoint)
         {
             Vector3 p = transform.InverseTransformPoint(worldPoint);
             int i = LayerAt(p.x, p.y, p.z);
             return (layers != null && i < layers.Length) ? layers[i].hardness : 1f;
+        }
+
+        /// <summary>
+        /// How big a pickaxe or bullet bite is in the rock at this point, compared with one in Topsoil: harder rock
+        /// further down takes smaller bites (Jack, 12-02). 1 / hardness ^ hardnessEffect. Scale the bite's inset by
+        /// this and its radius with BiteRadius. Sample a point just inside the rock (hit.point - hit.normal * 0.1).
+        /// </summary>
+        public float DigScaleAt(Vector3 worldPoint)
+        {
+            if (hardnessEffect <= 0f) return 1f;
+            return Mathf.Pow(Mathf.Max(0.05f, HardnessAt(worldPoint)), -hardnessEffect);
+        }
+
+        /// <summary>A bite of this radius made smaller by <paramref name="scale"/> (from DigScaleAt), but never below
+        /// minDigRadius (smaller doesn't show), unless it started out smaller than that.</summary>
+        public float BiteRadius(float radius, float scale)
+        {
+            return Mathf.Max(Mathf.Min(radius, minDigRadius), radius * scale);
+        }
+
+        private static readonly int ShaftDarkId = Shader.PropertyToID("_ShaftDark");
+
+        /// <summary>Where it gets dark underground, for the rock and Digby Lit shaders (see Shaders/ShaftDark.hlsl).
+        /// Set when the world is built, and again when you change the settings while playing.</summary>
+        private void ApplyDarkness()
+        {
+            float start = transform.position.y + surfaceHeight - Mathf.Abs(surfaceBumpiness) - darkStart;
+            Shader.SetGlobalVector(ShaftDarkId, darkUnderground
+                ? new Vector4(start, Mathf.Max(0.01f, darkDepth), Mathf.Clamp01(caveAmbient), Mathf.Max(0.01f, sunDepth))
+                : Vector4.zero);
         }
 
         /// <summary>The colour of the rock layer at a world point (bullet dust and chips use it).</summary>
@@ -529,7 +689,8 @@ namespace ShaftAttack
 
         private void Generate()
         {
-            float seed = Random.Range(0f, 1000f);
+            MatchSeed = caveSeed != 0 ? caveSeed : NewSeed();
+            float seed = (MatchSeed & 0xffff) * (1000f / 65536f);     // the ground's bumps come from the match seed too
             float minR = Mathf.Min(arenaRadii.x, Mathf.Min(arenaRadii.y, arenaRadii.z));
 
             float[] heights = new float[sx * sz];
@@ -540,49 +701,557 @@ namespace ShaftAttack
                 heights[x + sx * z] = surfaceHeight + (n - 0.5f) * 2f * surfaceBumpiness;
             }
 
+            groundHeights = heights;
+            float[] caves = null;
+            if (carveCaves && caveCount > 0) caves = BuildCaves(heights);
+            else
+            {
+                cavePaths.Clear();
+                caveKinds.Clear();
+                CaveSummary = "no caves";
+            }
+            Debug.Log("[Terrain] Match seed " + MatchSeed + ": " + CaveSummary);
+
             float roughAmp = Mathf.Max(0f, surfaceRoughness);
             float roughFreq = rockDetailSize > 0.01f ? 1f / rockDetailSize : 0.3f;
             float roughReach = roughAmp * NoiseWindow;
 
-            for (int z = 0; z < sz; z++)
-            for (int y = 0; y < sy; y++)
-            for (int x = 0; x < sx; x++)
+            // The z slices don't touch each other, so they're filled in parallel (12-02: the world got 12x
+            // bigger). RockNoise is plain maths, safe on any thread.
+            System.Threading.Tasks.Parallel.For(0, sz, z =>
             {
-                float d;
+                for (int y = 0; y < sy; y++)
+                for (int x = 0; x < sx; x++)
+                {
+                    float d;
 
-                if (y == sy - 1)
-                {
-                    d = AirValue;   // open sky, and caps the boundary walls cleanly
-                }
-                else if (y == 0 || x == 0 || z == 0 || x == sx - 1 || z == sz - 1)
-                {
-                    d = SolidValue; // indestructible shell: floor plus perimeter walls
-                }
-                else
-                {
-                    float px = x * voxelSize, py = y * voxelSize, pz = z * voxelSize;
-                    d = heights[x + sx * z] - py;
-
-                    if (carveArena)
+                    if (y == sy - 1)
                     {
-                        float qx = (px - arenaCenter.x) / arenaRadii.x;
-                        float qy = (py - arenaCenter.y) / arenaRadii.y;
-                        float qz = (pz - arenaCenter.z) / arenaRadii.z;
-                        float cave = (Mathf.Sqrt(qx * qx + qy * qy + qz * qz) - 1f) * minR;
-                        d = Mathf.Min(d, cave);
+                        d = AirValue;   // open sky, and caps the boundary walls cleanly
+                    }
+                    else if (y == 0 || x == 0 || z == 0 || x == sx - 1 || z == sz - 1)
+                    {
+                        d = SolidValue; // indestructible shell: floor plus perimeter walls
+                    }
+                    else
+                    {
+                        float px = x * voxelSize, py = y * voxelSize, pz = z * voxelSize;
+                        d = heights[x + sx * z] - py;
+
+                        if (carveArena)
+                        {
+                            float qx = (px - arenaCenter.x) / arenaRadii.x;
+                            float qy = (py - arenaCenter.y) / arenaRadii.y;
+                            float qz = (pz - arenaCenter.z) / arenaRadii.z;
+                            float cave = (Mathf.Sqrt(qx * qx + qy * qy + qz * qz) - 1f) * minR;
+                            d = Mathf.Min(d, cave);
+                        }
+
+                        if (caves != null)
+                        {
+                            float cv = caves[x + sx * (y + sy * z)];
+                            if (cv < d) d = cv;
+                        }
+
+                        // Only near a surface can the noise move the zero crossing, so skip it
+                        // elsewhere, and fade it out at the edge of that band so the shortcut is invisible.
+                        if (roughAmp > 0.001f && d > -roughReach && d < roughReach)
+                        {
+                            float window = 1f - Mathf.Abs(d) / roughReach;
+                            d += RockNoise.Rock(px, py, pz, roughFreq, rockDetailOctaves, rockJaggedness, rockSeed)
+                                 * roughAmp * window;
+                        }
                     }
 
-                    // Only near a surface can the noise move the zero crossing, so skip it
-                    // elsewhere, and fade it out at the edge of that band so the shortcut is invisible.
-                    if (roughAmp > 0.001f && d > -roughReach && d < roughReach)
+                    density[x + sx * (y + sy * z)] = Mathf.Clamp(d, -ClampValue, ClampValue);
+                }
+            });
+        }
+
+        // ------------------------------------------------------------------ caves (12-02)
+
+        private struct CaveNode
+        {
+            public Vector3 p;   // the middle of the passage, terrain space
+            public float r;     // half its width
+        }
+
+        /// <summary>A new seed for a new match: small, so it's easy to copy out of the Console.</summary>
+        private static int NewSeed()
+        {
+            return Random.Range(1, 100000);
+        }
+
+        private float CaveRand() { return NextRandom(ref caveRng); }
+        private float CaveRand(float a, float b) { return a + (b - a) * NextRandom(ref caveRng); }
+
+        /// <summary>
+        /// This match's caves, as a field to merge into the rock (negative = inside a cave). 12-02 later (Jack: no arena,
+        /// caves that vary in width, a much bigger world): each cave system opens on the ground as a wide hole, ramps
+        /// down and wanders down through the layers (16-28 m at a time, turning, steering off the world's walls, some
+        /// stretches steep and some nearly flat, never steeper than ~38 degrees) to a big room in the Deeprock. Each
+        /// system has its own usual width, from narrow squeezes to huge, and opens out into caverns along the way; side
+        /// passages fork off it and end in rooms of their own. (With carveArena on, the caves keep out of the arena and
+        /// some break into it.) Floors are flattened so you can run and slide along them. Everything comes from
+        /// MatchSeed, so every player builds the same caves.
+        /// </summary>
+        private float[] BuildCaves(float[] heights)
+        {
+            System.Diagnostics.Stopwatch cw = System.Diagnostics.Stopwatch.StartNew();
+            cavePaths.Clear();
+            caveKinds.Clear();
+            caveRng = (uint)MatchSeed * 2654435761u ^ 0x9e3779b9u;
+            if (caveRng == 0u) caveRng = 1u;
+
+            float worldX = (sx - 1) * voxelSize, worldZ = (sz - 1) * voxelSize;
+            Vector2 middle = new Vector2(worldX, worldZ) * 0.5f;
+            Vector2 arenaXZ = new Vector2(arenaCenter.x, arenaCenter.z);
+            float arenaR = carveArena ? Mathf.Max(arenaRadii.x, arenaRadii.z) : 0f;
+            float wMin = Mathf.Max(3.5f, caveWidth.x), wMax = Mathf.Max(wMin, caveWidth.y);
+            List<Vector2> clear = KeepClearPoints();
+            List<Vector2> mouths = new List<Vector2>();
+            int mains = 0, links = 0, branches = 0;
+            float metres = 0f;
+
+            for (int c = 0; c < caveCount; c++)
+            {
+                // ---- how big this system is: its usual width, from narrow to huge (more narrow-to-medium ones than huge)
+                float size = CaveRand();
+                float w0 = Mathf.Lerp(wMin, wMax * 0.7f, size * size);
+                float r0 = w0 * 0.5f;
+                float edge = 4f + Mathf.Max(r0 * 2.2f, wMin);       // its widest caverns stay off the world's walls
+
+                // ---- the opening, clear of the players and of the other openings
+                Vector2 mouth = Vector2.zero;
+                bool found = false;
+                for (int tries = 0; tries < 80 && !found; tries++)
+                {
+                    mouth = new Vector2(CaveRand(edge, worldX - edge), CaveRand(edge, worldZ - edge));
+                    found = FarFromAll(mouth, clear, caveKeepClear + r0) && FarFromAll(mouth, mouths, Mathf.Max(24f, 2f * r0 + 12f)) &&
+                            (!carveArena || (mouth - arenaXZ).magnitude > arenaR + r0 + 3f);
+                }
+                if (!found) continue;
+                mouths.Add(mouth);
+
+                float ground = GroundAt(heights, mouth);
+                float deep = CaveRand(caveDeepEnd.x, caveDeepEnd.y);
+                float heading = CaveRand(0f, Mathf.PI * 2f);
+
+                // ---- control points: just above the ground (that's what opens the hole), a ~35 degree ramp, then wander
+                // down. The drop is shared out unevenly between the steps (steep stretches, nearly flat ones), and a
+                // step is made longer if it would be steeper than ~38 degrees, so you can always walk it
+                List<Vector3> ctrl = new List<Vector3>();
+                ctrl.Add(new Vector3(mouth.x, ground + 1.5f, mouth.y));
+                float drop = r0 * caveHeight + 3f;
+                Vector2 at = ClampToWorld(mouth + new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) *
+                                          (drop / Mathf.Tan(35f * Mathf.Deg2Rad)), edge, worldX, worldZ);
+                float y = ground - drop;
+                ctrl.Add(new Vector3(at.x, y, at.y));
+                float slope = CaveRand(14f, 28f) * Mathf.Deg2Rad;                    // this system's average slope
+                float total = Mathf.Max(0f, y - deep);
+                int steps = Mathf.Clamp(Mathf.CeilToInt(total / (22f * Mathf.Tan(slope))), 2, 40);
+                float[] share = new float[steps];
+                float sum = 0f;
+                for (int k = 0; k < steps; k++) { share[k] = CaveRand(0.25f, 1.75f); sum += share[k]; }
+                // it wanders across the world, not round its edge: each step heads roughly for a goal somewhere inside
+                // it (a new one when it gets there, and now and then anyway)
+                float inner = edge + 6f;
+                Vector2 goal = new Vector2(CaveRand(inner, worldX - inner), CaveRand(inner, worldZ - inner));
+                for (int k = 0; k < steps; k++)
+                {
+                    float len = CaveRand(16f, 28f);
+                    if ((goal - at).magnitude < 20f || CaveRand() < 0.25f)
+                        goal = new Vector2(CaveRand(inner, worldX - inner), CaveRand(inner, worldZ - inner));
+                    Vector2 toGoal = goal - at;
+                    heading = Mathf.LerpAngle(heading * Mathf.Rad2Deg, Mathf.Atan2(toGoal.y, toGoal.x) * Mathf.Rad2Deg, 0.5f) * Mathf.Deg2Rad +
+                              CaveRand(-0.6f, 0.6f);
+                    for (int s = 0; s < 10; s++)                // steer away from the walls (and the arena), toward the middle
                     {
-                        float window = 1f - Mathf.Abs(d) / roughReach;
-                        d += RockNoise.Rock(px, py, pz, roughFreq, rockDetailOctaves, rockJaggedness, rockSeed)
-                             * roughAmp * window;
+                        Vector2 ahead = at + new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) * len;
+                        if (InsideWorld(ahead, edge, worldX, worldZ) &&
+                            (!carveArena || (ahead - arenaXZ).magnitude > arenaR + r0 * 2f + 3f)) break;
+                        Vector2 toMid = middle - at;
+                        heading = Mathf.LerpAngle(heading * Mathf.Rad2Deg, Mathf.Atan2(toMid.y, toMid.x) * Mathf.Rad2Deg, 0.35f) *
+                                  Mathf.Deg2Rad;
+                    }
+                    float dy = total * share[k] / sum;
+                    len = Mathf.Max(len, dy / Mathf.Tan(38f * Mathf.Deg2Rad));
+                    at = ClampToWorld(at + new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) * len, edge, worldX, worldZ);
+                    y -= dy;
+                    ctrl.Add(new Vector3(at.x, y + (k < steps - 1 ? CaveRand(-1f, 1f) : 0f), at.y));
+                }
+                int caverns = 1 + (int)(CaveRand() * 3f);           // 1-3 places where it opens out
+                CaveNode[] main = Densify(ctrl, r0, r0 * 0.75f, r0 * 1.35f, caverns, true, heights, clear, arenaXZ, arenaR,
+                                          worldX, worldZ);
+                main = AddRoom(main, CaveRand(caveRoomWidth.x, caveRoomWidth.y) * 0.5f, worldX, worldZ);
+                AddCavePath(main, 0, ref metres);
+                mains++;
+
+                // ---- into the arena (only with carveArena): from where the cave passes the arena's middle height
+                if (carveArena && CaveRand() < caveArenaLink)
+                {
+                    int best = -1;
+                    float bestDy = float.MaxValue;
+                    float wantY = arenaCenter.y - arenaRadii.y * 0.2f;
+                    for (int i = main.Length / 5; i < main.Length * 4 / 5; i++)
+                    {
+                        float d = Mathf.Abs(main[i].p.y - wantY);
+                        if (d < bestDy) { bestDy = d; best = i; }
+                    }
+                    if (best >= 0 && bestDy < arenaRadii.y * 0.6f)
+                    {
+                        Vector3 s = main[best].p;
+                        Vector3 inward = new Vector3(arenaXZ.x - s.x, 0f, arenaXZ.y - s.z).normalized;
+                        float ry = Mathf.Clamp((s.y - arenaCenter.y) / arenaRadii.y, -1f, 1f);
+                        float wall = arenaR * Mathf.Sqrt(Mathf.Max(0f, 1f - ry * ry));
+                        float dist = new Vector2(s.x - arenaXZ.x, s.z - arenaXZ.y).magnitude - wall + 2f;
+                        if (dist > 1f)
+                        {
+                            List<Vector3> lc = new List<Vector3> { s, s + inward * dist * 0.5f, s + inward * dist };
+                            CaveNode[] link = Densify(lc, main[best].r * 0.85f, main[best].r * 0.7f, main[best].r * 0.9f, 0, false,
+                                                      heights, clear, arenaXZ, arenaR, worldX, worldZ, true);
+                            AddCavePath(link, 2, ref metres);
+                            links++;
+                        }
                     }
                 }
 
-                density[x + sx * (y + sy * z)] = Mathf.Clamp(d, -ClampValue, ClampValue);
+                // ---- side passages (1 to caveBranches), forking off either side, climbing or dropping, each ending in a
+                // room. A few tries each: one that won't fit is thrown away and another way is tried
+                int nb = caveBranches > 0 ? Mathf.Min(caveBranches, 1 + (int)(CaveRand() * caveBranches)) : 0;
+                for (int b = 0; b < nb; b++)
+                    for (int tries = 0; tries < 6; tries++)
+                    {
+                        int i = (int)CaveRand(main.Length * 0.2f, main.Length * 0.85f);
+                        Vector3 s = main[i].p;
+                        Vector3 along = main[Mathf.Min(main.Length - 1, i + 2)].p - main[Mathf.Max(0, i - 2)].p;
+                        along.y = 0f;
+                        if (along.sqrMagnitude < 1e-4f) continue;
+                        float turn = (CaveRand() < 0.5f ? -1f : 1f) * CaveRand(40f, 140f);
+                        Vector3 side = Quaternion.AngleAxis(turn, Vector3.up) * along.normalized;
+                        float rb = Mathf.Max(wMin * 0.5f, main[i].r * CaveRand(0.6f, 1f));
+                        float roomR = CaveRand(caveRoomWidth.x, caveRoomWidth.y) * CaveRand(0.3f, 0.45f);
+                        Vector3 e = s + side * CaveRand(12f, 30f);
+                        Vector2 e2 = new Vector2(e.x, e.z);
+                        if (!InsideWorld(e2, 4f + roomR, worldX, worldZ)) continue;
+                        if (carveArena && (e2 - arenaXZ).magnitude < arenaR + roomR + 3f) continue;
+                        float roof = GroundAt(heights, e2) - roomR * caveHeight - 4f;    // the room stays under the ground
+                        float lowest = minDigHeight + 1f + roomR * caveHeight * (1f - caveFlatFloor);
+                        e.y = Mathf.Clamp(s.y + (CaveRand() < 0.5f ? -1f : 1f) * CaveRand(3f, 10f), lowest, roof);
+                        if (Mathf.Abs(e.y - s.y) > (e2 - new Vector2(s.x, s.z)).magnitude * 0.8f) continue;   // too steep
+                        Vector3 mid = (s + e) * 0.5f + Vector3.Cross(side, Vector3.up) * CaveRand(-3f, 3f) * caveWiggle;
+                        CaveNode[] br = Densify(new List<Vector3> { s, mid, e }, rb, rb * 0.75f, rb * 1.3f, CaveRand() < 0.4f ? 1 : 0,
+                                                false, heights, clear, arenaXZ, arenaR, worldX, worldZ);
+                        br = AddRoom(br, roomR, worldX, worldZ);
+                        AddCavePath(br, 1, ref metres);
+                        branches++;
+                        break;
+                    }
+            }
+
+            // ---- carve every passage into one field, in parallel: each worker takes its own slab of the world (along
+            // z), so no two ever write the same sample
+            float[] field = new float[density.Length];
+            for (int i = 0; i < field.Length; i++) field[i] = 99f;
+            List<CaveNode> segA = new List<CaveNode>(), segB = new List<CaveNode>();
+            foreach (CaveNode[] n in cavePaths)
+                for (int k = 1; k < n.Length; k++) { segA.Add(n[k - 1]); segB.Add(n[k]); }
+            int slabs = Mathf.Clamp(System.Environment.ProcessorCount * 2, 2, 32);
+            int per = Mathf.CeilToInt(sz / (float)slabs);
+            System.Threading.Tasks.Parallel.For(0, slabs, slab =>
+            {
+                int zLo = slab * per, zHi = Mathf.Min(sz - 1, zLo + per - 1);
+                for (int i = 0; i < segA.Count; i++) CarveCaveSegment(field, segA[i], segB[i], zLo, zHi);
+            });
+            CaveMs = (float)cw.Elapsed.TotalMilliseconds;
+            CaveSummary = mains + " caves (" + (carveArena ? links + " into the arena, " : "") + branches + " side passages), " +
+                          metres.ToString("0") + " m of passages (" + segA.Count + " pieces), laid out and carved in " +
+                          CaveMs.ToString("0") + " ms";
+            return field;
+        }
+
+        /// <summary>
+        /// A smooth passage through the control points (Catmull-Rom; a point every 1.25-3 m, further apart in wide
+        /// passages), winding a little from side to side. Its width drifts between rLo and rHi, opens out into
+        /// <paramref name="caverns"/> caverns (1.6-2.4 times as wide over ~10-24 m, never in its first or last stretch) and
+        /// may narrow to a squeeze (never narrower than caveWidth.x). Kept inside the world, above the floor that can't be
+        /// dug, under the ground (except where a cave starts: that's its opening), out of the arena unless it's meant to go
+        /// in (inArena false keeps it out), and away from the players where it runs close under the ground.
+        /// </summary>
+        private CaveNode[] Densify(List<Vector3> ctrl, float r0, float rLo, float rHi, int caverns, bool opensOnGround,
+                                   float[] heights, List<Vector2> clear, Vector2 arenaXZ, float arenaR, float worldX, float worldZ,
+                                   bool inArena = false)
+        {
+            List<Vector3> pts = new List<Vector3>();
+            float step = Mathf.Clamp(r0 * 0.35f, 1.25f, 3f);
+            for (int i = 0; i < ctrl.Count - 1; i++)
+            {
+                Vector3 p0 = ctrl[Mathf.Max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Mathf.Min(ctrl.Count - 1, i + 2)];
+                int n = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(p1, p2) / step));
+                for (int k = 0; k < n; k++) pts.Add(CatmullRom(p0, p1, p2, p3, (float)k / n));
+            }
+            pts.Add(ctrl[ctrl.Count - 1]);
+            float[] along = new float[pts.Count];
+            for (int i = 1; i < pts.Count; i++) along[i] = along[i - 1] + Vector3.Distance(pts[i], pts[i - 1]);
+            float length = Mathf.Max(1f, along[pts.Count - 1]);
+
+            // caverns and a possible squeeze: where (metres along), how far each way, how much wider (or narrower)
+            int bumps = caverns + (length > 40f && CaveRand() < 0.35f ? 1 : 0);
+            float[] bAt = new float[bumps], bHalf = new float[bumps], bGain = new float[bumps];
+            for (int b = 0; b < bumps; b++)
+            {
+                bool squeeze = b >= caverns;
+                bAt[b] = length * CaveRand(0.25f, 0.9f);
+                bHalf[b] = squeeze ? CaveRand(3f, 6f) : CaveRand(5f, 12f);
+                bGain[b] = squeeze ? CaveRand(-0.4f, -0.25f) : CaveRand(0.6f, 1.4f);
+            }
+            float rFloor = Mathf.Max(1.75f, caveWidth.x * 0.5f);
+            float phaseA = CaveRand(0f, 100f), phaseB = CaveRand(0f, 100f), phaseR = CaveRand(0f, 100f);
+
+            CaveNode[] nodes = new CaveNode[pts.Count];
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float s = along[i];
+                Vector3 dir = pts[Mathf.Min(pts.Count - 1, i + 1)] - pts[Mathf.Max(0, i - 1)];
+                Vector3 sideways = Vector3.Cross(Vector3.up, dir);
+                sideways = sideways.sqrMagnitude > 1e-6f ? sideways.normalized : Vector3.right;
+                float wig = caveWiggle * Mathf.Clamp01(Mathf.Min(s, length - s) / 6f);   // still at the ends: they join up
+                Vector3 p = pts[i] + sideways * (Mathf.PerlinNoise(s * 0.05f, phaseA) - 0.5f) * 8f * wig
+                                   + Vector3.up * (Mathf.PerlinNoise(s * 0.07f, phaseB) - 0.5f) * 3f * wig;
+                float r = Mathf.Lerp(rLo, rHi, Mathf.PerlinNoise(s * 0.04f, phaseR));
+                r = Mathf.Lerp(r0, r, Mathf.Clamp01(s / 10f));                            // the opening keeps the set width
+                for (int b = 0; b < bumps; b++)
+                {
+                    float u = (s - bAt[b]) / bHalf[b];
+                    r *= 1f + bGain[b] * Mathf.Exp(-u * u);
+                }
+                r = Mathf.Max(r, rFloor);
+                p = KeepCaveIn(p, r, opensOnGround && s < 12f, heights, clear, arenaXZ, arenaR, worldX, worldZ, inArena);
+                nodes[i] = new CaveNode { p = p, r = r };
+            }
+            return nodes;
+        }
+
+        private Vector3 KeepCaveIn(Vector3 p, float r, bool mayOpen, float[] heights, List<Vector2> clear, Vector2 arenaXZ,
+                                   float arenaR, float worldX, float worldZ, bool inArena)
+        {
+            Vector2 q = new Vector2(p.x, p.z);
+            if (carveArena && !inArena)
+            {
+                Vector2 off = q - arenaXZ;
+                float need = arenaR + r + 2.5f;
+                if (off.magnitude < need) q = arenaXZ + (off.sqrMagnitude > 1e-4f ? off.normalized : Vector2.right) * need;
+            }
+            float ground = GroundAt(heights, q);
+            if (ground - p.y < r * caveHeight + 4f)              // close under the ground: not under a player's feet
+                foreach (Vector2 c in clear)
+                {
+                    Vector2 off = q - c;
+                    float need = caveKeepClear + r;
+                    if (off.magnitude < need) q = c + (off.sqrMagnitude > 1e-4f ? off.normalized : Vector2.right) * need;
+                }
+            q = ClampToWorld(q, 3f + r, worldX, worldZ);
+            ground = GroundAt(heights, q);
+            float lowest = minDigHeight + 1f + r * caveHeight * (1f - caveFlatFloor);
+            float y = Mathf.Max(p.y, lowest);
+            if (!mayOpen) y = Mathf.Min(y, Mathf.Max(lowest, ground - r * caveHeight - 3f));   // keep a roof over it
+            return new Vector3(q.x, y, q.y);
+        }
+
+        /// <summary>Ends a passage in a big room: it carries on a little way, widening to roomR, and rounds off.</summary>
+        private CaveNode[] AddRoom(CaveNode[] n, float roomR, float worldX, float worldZ)
+        {
+            if (n.Length < 2) return n;
+            Vector3 end = n[n.Length - 1].p;
+            Vector3 dir = end - n[n.Length - 2].p;
+            dir.y = 0f;
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward;
+            float rEnd = n[n.Length - 1].r;
+            List<CaveNode> list = new List<CaveNode>(n);
+            float step = Mathf.Clamp(roomR * 0.3f, 1.25f, 3f);
+            int steps = Mathf.Max(2, Mathf.CeilToInt(roomR * 1.2f / step));
+            for (int k = 1; k <= steps; k++)
+            {
+                float f = (float)k / steps;
+                float r = Mathf.Lerp(rEnd, roomR, Mathf.Sin(f * Mathf.PI * 0.5f));
+                Vector3 p = end + dir * (roomR * 1.2f * f);
+                Vector2 q = ClampToWorld(new Vector2(p.x, p.z), 3f + r, worldX, worldZ);
+                float lowest = minDigHeight + 1f + r * caveHeight * (1f - caveFlatFloor);
+                float roof = groundHeights != null ? GroundAt(groundHeights, q) - r * caveHeight - 3f : float.MaxValue;
+                list.Add(new CaveNode { p = new Vector3(q.x, Mathf.Clamp(p.y, lowest, Mathf.Max(lowest, roof)), q.y), r = r });
+            }
+            return list.ToArray();
+        }
+
+        private void AddCavePath(CaveNode[] n, int kind, ref float metres)
+        {
+            if (n == null || n.Length < 2) return;
+            cavePaths.Add(n);
+            caveKinds.Add(kind);
+            for (int i = 1; i < n.Length; i++) metres += Vector3.Distance(n[i - 1].p, n[i].p);
+        }
+
+        /// <summary>
+        /// One stretch of passage into the field, only the samples between zLo and zHi (one worker's slab): a tube from a
+        /// to b whose width blends between theirs, its height caveHeight of its width, the bottom filled in to a flat
+        /// floor (caveFlatFloor). Only the samples near it are touched. Runs on worker threads: plain maths only.
+        /// </summary>
+        private void CarveCaveSegment(float[] field, CaveNode a, CaveNode b, int zLo, int zHi)
+        {
+            float rm = Mathf.Max(a.r, b.r), pad = rm + 1.5f;
+            float below0 = rm * caveHeight * (1f - caveFlatFloor) + 1.5f, above = rm * caveHeight + 1.5f;
+            Vector3 lo = Vector3.Min(a.p, b.p) - new Vector3(pad, below0, pad), hi = Vector3.Max(a.p, b.p) + new Vector3(pad, above, pad);
+            int z0 = Mathf.Max(Mathf.Max(1, zLo), Mathf.FloorToInt(lo.z / voxelSize));
+            int z1 = Mathf.Min(Mathf.Min(sz - 2, zHi), Mathf.CeilToInt(hi.z / voxelSize));
+            if (z0 > z1) return;
+            int x0 = Mathf.Max(1, Mathf.FloorToInt(lo.x / voxelSize)), x1 = Mathf.Min(sx - 2, Mathf.CeilToInt(hi.x / voxelSize));
+            int y0 = Mathf.Max(1, Mathf.FloorToInt(lo.y / voxelSize)), y1 = Mathf.Min(sy - 2, Mathf.CeilToInt(hi.y / voxelSize));
+            Vector3 ab = b.p - a.p;
+            float len2 = Mathf.Max(1e-6f, ab.sqrMagnitude);
+            float invH = 1f / Mathf.Max(0.2f, caveHeight);
+            float below = caveHeight * (1f - caveFlatFloor);    // the floor sits this share of the width below the middle
+            for (int z = z0; z <= z1; z++)
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                float px = x * voxelSize, py = y * voxelSize, pz = z * voxelSize;
+                float t = ((px - a.p.x) * ab.x + (py - a.p.y) * ab.y + (pz - a.p.z) * ab.z) / len2;
+                t = t < 0f ? 0f : (t > 1f ? 1f : t);
+                float cx = a.p.x + ab.x * t, cy = a.p.y + ab.y * t, cz = a.p.z + ab.z * t;
+                float r = a.r + (b.r - a.r) * t;
+                float dx = px - cx, dy = (py - cy) * invH, dz = pz - cz;
+                float d = Mathf.Sqrt(dx * dx + dy * dy + dz * dz) - r;
+                float floor = (cy - r * below) - py;           // > 0 under the floor
+                if (floor > d) d = floor;
+                int i = x + sx * (y + sy * z);
+                if (d < field[i]) field[i] = d;
+            }
+        }
+
+        private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+        {
+            float t2 = t * t, t3 = t2 * t;
+            return 0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3);
+        }
+
+        private float GroundAt(float[] heights, Vector2 q)
+        {
+            int x = Mathf.Clamp(Mathf.RoundToInt(q.x / voxelSize), 0, sx - 1);
+            int z = Mathf.Clamp(Mathf.RoundToInt(q.y / voxelSize), 0, sz - 1);
+            return heights[x + sx * z];
+        }
+
+        private static bool InsideWorld(Vector2 q, float edge, float worldX, float worldZ)
+        {
+            return q.x >= edge && q.y >= edge && q.x <= worldX - edge && q.y <= worldZ - edge;
+        }
+
+        private static Vector2 ClampToWorld(Vector2 q, float edge, float worldX, float worldZ)
+        {
+            return new Vector2(Mathf.Clamp(q.x, edge, worldX - edge), Mathf.Clamp(q.y, edge, worldZ - edge));
+        }
+
+        private static bool FarFromAll(Vector2 q, List<Vector2> points, float distance)
+        {
+            foreach (Vector2 p in points)
+                if ((q - p).sqrMagnitude < distance * distance) return false;
+            return true;
+        }
+
+        /// <summary>Where the players and the test target stand (terrain space, x/z): no cave opens next to them.</summary>
+        private List<Vector2> KeepClearPoints()
+        {
+            List<Vector2> list = new List<Vector2>();
+            foreach (PlayerMotor m in FindObjectsByType<PlayerMotor>(FindObjectsSortMode.None))
+            {
+                Vector3 p = transform.InverseTransformPoint(m.transform.position);
+                list.Add(new Vector2(p.x, p.z));
+            }
+            foreach (TargetDummy d in FindObjectsByType<TargetDummy>(FindObjectsSortMode.None))
+            {
+                Vector3 p = transform.InverseTransformPoint(d.transform.position);
+                list.Add(new Vector2(p.x, p.z));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Builds a brand-new world while playing (new caves and ground, by the same rules as a new match), to try out
+        /// maps. Put a seed from the Console in Cave Seed first to bring back one you liked. Everyone is put back on
+        /// top of the new ground.
+        /// </summary>
+        [ContextMenu("New map (while playing)")]
+        public void NewMap()
+        {
+            if (density == null || chunks == null) return;     // only while playing
+            foreach (TerrainChunk c in chunks)
+                if (c != null)
+                {
+                    c.gameObject.SetActive(false);      // out of physics now (Destroy waits for the end of the frame)
+                    Destroy(c.gameObject);
+                }
+            dirty.Clear();
+            queue.Clear();
+            watch.Restart();
+            Generate();
+            BuildChunks();
+            GenerationMs = (float)watch.Elapsed.TotalMilliseconds;
+            LiftOntoGround();
+            Debug.Log("[Terrain] New map built in " + GenerationMs.ToString("0") + " ms");
+        }
+
+        /// <summary>
+        /// Puts every player and test target on top of the ground where they stand (x/z): at the start of the match,
+        /// and after a new map.
+        /// </summary>
+        private void LiftOntoGround()
+        {
+            if (density == null) return;
+            Physics.SyncTransforms();
+            foreach (PlayerMotor m in FindObjectsByType<PlayerMotor>(FindObjectsSortMode.None))
+            {
+                Vector3 g;
+                if (GroundBelow(m.transform.position, out g)) m.Teleport(g + Vector3.up * 0.1f);
+            }
+            foreach (TargetDummy d in FindObjectsByType<TargetDummy>(FindObjectsSortMode.None))
+            {
+                Vector3 g;
+                if (GroundBelow(d.transform.position, out g)) d.transform.position = g;
+            }
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>The top of the rock straight below the sky at this x/z (world space).</summary>
+        private bool GroundBelow(Vector3 at, out Vector3 ground)
+        {
+            float top = transform.position.y + WorldSize.y + 2f;
+            RaycastHit[] hits = Physics.RaycastAll(new Vector3(at.x, top, at.z), Vector3.down, WorldSize.y + 4f, ~0,
+                                                   QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            ground = at;
+            foreach (RaycastHit h in hits)
+                if (h.distance < best && h.collider.GetComponent<TerrainChunk>() != null)
+                {
+                    best = h.distance;
+                    ground = h.point;
+                }
+            if (best < float.MaxValue) return true;
+            if (groundHeights == null) return false;
+            Vector3 p = transform.InverseTransformPoint(at);
+            ground = transform.TransformPoint(new Vector3(p.x, GroundAt(groundHeights, new Vector2(p.x, p.z)) + 0.5f, p.z));
+            return true;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            // the caves' centre lines (orange = from the ground down, cyan = side passage, magenta = into the arena)
+            for (int i = 0; i < cavePaths.Count; i++)
+            {
+                Gizmos.color = caveKinds[i] == 0 ? new Color(1f, 0.6f, 0.1f) : caveKinds[i] == 1 ? Color.cyan : Color.magenta;
+                CaveNode[] n = cavePaths[i];
+                for (int k = 1; k < n.Length; k++)
+                    Gizmos.DrawLine(transform.TransformPoint(n[k - 1].p), transform.TransformPoint(n[k].p));
+                Gizmos.DrawWireSphere(transform.TransformPoint(n[n.Length - 1].p), n[n.Length - 1].r);
             }
         }
 

@@ -153,15 +153,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2691056347192081751, guid: 5233f816b51864da892817a3bc5c49f4, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 32
+      value: 64
       objectReference: {fileID: 0}
     - target: {fileID: 2691056347192081751, guid: 5233f816b51864da892817a3bc5c49f4, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 31
+      value: 109
       objectReference: {fileID: 0}
     - target: {fileID: 2691056347192081751, guid: 5233f816b51864da892817a3bc5c49f4, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 14
+      value: 58
       objectReference: {fileID: 0}
     - target: {fileID: 2691056347192081751, guid: 5233f816b51864da892817a3bc5c49f4, type: 3}
       propertyPath: m_LocalRotation.w
@@ -227,9 +227,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ShaftAttack.SmoothTerrain
   voxelSize: 0.5
   cellsPerChunk: 16
-  chunksX: 8
-  chunksY: 5
-  chunksZ: 8
+  chunksX: 16
+  chunksY: 15
+  chunksZ: 16
   material: {fileID: 2100000, guid: 82bd3d8a787a34e33831fa391953de62, type: 2}
   smoothingAngle: 28
   layers:
@@ -241,27 +241,27 @@ MonoBehaviour:
     texture: {fileID: 2800000, guid: 34efe18b1ae12493ca73c52aa5d718da, type: 3}
     strata: 0
   - name: Sandstone
-    topHeight: 24
+    topHeight: 81
     color: {r: 0.35, g: 0.29, b: 0.22, a: 1}
     hardness: 1.6
     material: {fileID: 0}
     texture: {fileID: 2800000, guid: 386404dd65d264c839f789b86655a814, type: 3}
     strata: 1
   - name: Greystone
-    topHeight: 16
+    topHeight: 56
     color: {r: 0.24, g: 0.23, b: 0.24, a: 1}
     hardness: 2.4
     material: {fileID: 0}
     texture: {fileID: 2800000, guid: e63726ca882f54915a5bebc32d371417, type: 3}
     strata: 0
   - name: Deeprock
-    topHeight: 8
+    topHeight: 31
     color: {r: 0.14, g: 0.14, b: 0.17, a: 1}
     hardness: 3.6
     material: {fileID: 0}
     texture: {fileID: 2800000, guid: 728b18f9958fb4663ab37da2b2843d49, type: 3}
     strata: 0
-  layerWander: 1.8
+  layerWander: 3
   layerNoiseScale: 0.045
   rockSmoothness: 0.04
   surfaceRoughness: 0.5
@@ -269,12 +269,31 @@ MonoBehaviour:
   rockDetailOctaves: 2
   rockJaggedness: 0.65
   rockSeed: 1337
-  surfaceHeight: 28
+  surfaceHeight: 106
   surfaceBumpiness: 1.5
   surfaceNoiseScale: 0.06
-  carveArena: 1
+  carveArena: 0
   arenaCenter: {x: 32, y: 12, z: 32}
   arenaRadii: {x: 15, y: 7, z: 15}
+  carveCaves: 1
+  caveSeed: 0
+  caveCount: 5
+  caveWidth: {x: 3.5, y: 14}
+  caveRoomWidth: {x: 12, y: 22}
+  caveHeight: 0.8
+  caveFlatFloor: 0.35
+  caveBranches: 3
+  caveArenaLink: 0.5
+  caveDeepEnd: {x: 8, y: 24}
+  caveWiggle: 0.5
+  caveKeepClear: 10
+  hardnessEffect: 1
+  minDigRadius: 0.6
+  darkUnderground: 1
+  caveAmbient: 0.12
+  darkStart: 1.5
+  darkDepth: 8
+  sunDepth: 4
   minDigHeight: 1
   digFragments: 4
   digFacets: 7
@@ -328,7 +347,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!108 &1043564673
 Light:
   m_ObjectHideFlags: 0
@@ -448,15 +467,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4199487342558030505, guid: d1ddc2073122841ad8e965131d0603eb, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 32
+      value: 64
       objectReference: {fileID: 0}
     - target: {fileID: 4199487342558030505, guid: d1ddc2073122841ad8e965131d0603eb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 28
+      value: 106
       objectReference: {fileID: 0}
     - target: {fileID: 4199487342558030505, guid: d1ddc2073122841ad8e965131d0603eb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 20
+      value: 66
       objectReference: {fileID: 0}
     - target: {fileID: 4199487342558030505, guid: d1ddc2073122841ad8e965131d0603eb, type: 3}
       propertyPath: m_LocalRotation.w
