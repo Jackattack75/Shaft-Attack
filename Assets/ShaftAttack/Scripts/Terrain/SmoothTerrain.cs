@@ -78,6 +78,11 @@ namespace ShaftAttack
     /// DARK UNDERGROUND (12-02): daylight fades out below the ground, so the caves are lit only by the miners'
     /// headlamps. The rock and Digby Lit shaders read _ShaftDark (Shaders/ShaftDark.hlsl), which this sets.
     ///
+    /// MINECRAFT-STYLE CAVES (12-03, Jack: layers 2.5x thicker, caves "more complex and random like minecraft"):
+    /// besides the few caves from the ground, the whole underground is full of caves made from 3D noise: big caverns
+    /// with rock pillars and long winding tunnels that join up, plus tall narrow ravines (some open at the ground).
+    /// They're worked out on a 1 m grid (every other sample) and read by the samples in between (BuildCaveGrid).
+    ///
     /// Performance:
     ///  - A fragment is skipped as soon as it provably can't be the nearest one to a sample, and
     ///    its plane test stops early for the same reason, so most samples touch very few planes.
@@ -180,6 +185,42 @@ namespace ShaftAttack
         [Tooltip("No cave opens, or runs close under the ground, within this many metres of where a player or the " +
                  "test target is standing when the world is built.")]
         public float caveKeepClear = 10f;
+
+        [Header("Minecraft-style caves (12-03)")]
+        [Tooltip("Caves all through the rock, made from 3D noise like Minecraft's: big caverns with rock pillars and " +
+                 "long winding tunnels that join up with each other (Jack, 12-03). New every match, from the match seed.")]
+        public bool noiseCaves = true;
+        [Range(0f, 1f)]
+        [Tooltip("How many big caverns. 0 = none, 0.5 = about 8% of the rock, 1 = riddled with them. There are more deeper down.")]
+        public float cavernAmount = 0.5f;
+        [Tooltip("Size of the caverns' shapes, metres: across, and up and down (smaller = flatter caverns).")]
+        public Vector2 cavernSize = new Vector2(52f, 30f);
+        [Range(0f, 1f)]
+        [Tooltip("How many rock pillars stand in the caverns.")]
+        public float pillarAmount = 0.5f;
+        [Tooltip("How thick the pillars are, roughly (metres).")]
+        public float pillarWidth = 7f;
+        [Range(0f, 1f)]
+        [Tooltip("How many winding tunnels. 0 = none, 0.5 = about 4% of the rock, 1 = everywhere.")]
+        public float tunnelAmount = 0.5f;
+        [Tooltip("How wide the winding tunnels are, metres (narrowest, widest). Digby is about 1 m wide, 1.8 m tall.")]
+        public Vector2 tunnelWidth = new Vector2(3.6f, 6.4f);
+        [Tooltip("Solid rock left under the ground before these caves start, metres (the ravines and the caves from the " +
+                 "ground still open up through it).")]
+        public float caveCrust = 14f;
+        [Tooltip("Rock that would be left floating in the caves (a broken-off bit of pillar, a lump in a cavern) is " +
+                 "removed when the world is built.")]
+        public bool removeCaveIslands = true;
+        [Range(0, 8)]
+        [Tooltip("Ravines per match: tall narrow cracks, mostly level.")]
+        public int ravineCount = 3;
+        [Range(0f, 1f)]
+        [Tooltip("Chance that a ravine opens at the ground.")]
+        public float ravineSurfaceChance = 0.25f;
+        [Tooltip("How tall the ravines are, metres from the middle to the top (lowest, highest).")]
+        public Vector2 ravineDepth = new Vector2(10f, 26f);
+        [Tooltip("How wide the ravines are, metres (narrowest, widest).")]
+        public Vector2 ravineWidth = new Vector2(3f, 7f);
 
         [Header("Harder rock deeper (12-02)")]
         [Range(0f, 2f)]
@@ -289,10 +330,17 @@ namespace ShaftAttack
         /// <summary>One line about this match's caves (for the Console and tests).</summary>
         public string CaveSummary { get; private set; }
         public float CaveMs { get; private set; }
+        /// <summary>How much of the rock under the crust the noise caves (caverns + tunnels) hollowed out, 0..1.</summary>
+        public float NoiseCaveShare { get; private set; }
+        /// <summary>Time to fill the density samples (caves included) and to build the chunks, in the last build.</summary>
+        public float DensityMs { get; private set; }
+        public float ChunkMs { get; private set; }
+        /// <summary>Chunks that have a GameObject (only ones the surface passes through, or that a dig has reached).</summary>
+        public int ChunkObjects { get; private set; }
         /// <summary>The world's size in metres.</summary>
         public Vector3 WorldSize { get { return new Vector3((sx - 1) * voxelSize, (sy - 1) * voxelSize, (sz - 1) * voxelSize); } }
         public int CavePathCount { get { return cavePaths.Count; } }
-        /// <summary>0 = a cave from the ground down, 1 = a side passage, 2 = a passage into the arena.</summary>
+        /// <summary>0 = a cave from the ground down, 1 = a side passage, 2 = a passage into the arena, 3 = a ravine.</summary>
         public int CavePathKind(int i) { return caveKinds[i]; }
 
         /// <summary>The middle line of cave passage i: x, y, z in world space, w = half its width.</summary>
@@ -369,8 +417,9 @@ namespace ShaftAttack
         private System.Comparison<TerrainChunk> byDistance;
         private Vector3 sortFrom;
 
-        // Floating-rock flood fill scratch space.
-        private int[] visitMark;
+        // Floating-rock flood fill scratch space. Which samples a dig's fills visited is kept in a small hash table
+        // (SampleMarks) instead of one int per sample in the world (64 MB at 120 m deep, 140 MB at 270 m).
+        private readonly SampleMarks marks = new SampleMarks();
         private int[] floodQueue;
         private int markCounter;
 
@@ -379,6 +428,7 @@ namespace ShaftAttack
         private readonly List<int> caveKinds = new List<int>();
         private uint caveRng;
         private float[] groundHeights;      // the ground's height per column, from the last Generate
+        private int cgx, cgy, cgz;          // the cave grid's size (a point every other sample: 1 m)
 
         /// <summary>
         /// The four bands, surface to bedrock, each darker than the one above. Used both as the
@@ -702,14 +752,8 @@ namespace ShaftAttack
             }
 
             groundHeights = heights;
-            float[] caves = null;
-            if (carveCaves && caveCount > 0) caves = BuildCaves(heights);
-            else
-            {
-                cavePaths.Clear();
-                caveKinds.Clear();
-                CaveSummary = "no caves";
-            }
+            System.Diagnostics.Stopwatch dw = System.Diagnostics.Stopwatch.StartNew();
+            float[] caves = BuildCaveGrid(heights);        // null = no caves of any kind
             Debug.Log("[Terrain] Match seed " + MatchSeed + ": " + CaveSummary);
 
             float roughAmp = Mathf.Max(0f, surfaceRoughness);
@@ -749,7 +793,7 @@ namespace ShaftAttack
 
                         if (caves != null)
                         {
-                            float cv = caves[x + sx * (y + sy * z)];
+                            float cv = CaveAt(caves, x, y, z);
                             if (cv < d) d = cv;
                         }
 
@@ -766,6 +810,7 @@ namespace ShaftAttack
                     density[x + sx * (y + sy * z)] = Mathf.Clamp(d, -ClampValue, ClampValue);
                 }
             });
+            DensityMs = (float)dw.Elapsed.TotalMilliseconds;
         }
 
         // ------------------------------------------------------------------ caves (12-02)
@@ -774,6 +819,8 @@ namespace ShaftAttack
         {
             public Vector3 p;   // the middle of the passage, terrain space
             public float r;     // half its width
+            public float h;     // half its height (0 = r * caveHeight); ravines are far taller than wide
+            public float flat;  // share of the height filled in to a flat floor (used when h is set)
         }
 
         /// <summary>A new seed for a new match: small, so it's easy to copy out of the Console.</summary>
@@ -786,7 +833,7 @@ namespace ShaftAttack
         private float CaveRand(float a, float b) { return a + (b - a) * NextRandom(ref caveRng); }
 
         /// <summary>
-        /// This match's caves, as a field to merge into the rock (negative = inside a cave). 12-02 later (Jack: no arena,
+        /// This match's caves from the ground (and, 12-03, its ravines), carved into the cave grid. 12-02 later (Jack: no arena,
         /// caves that vary in width, a much bigger world): each cave system opens on the ground as a wide hole, ramps
         /// down and wanders down through the layers (16-28 m at a time, turning, steering off the world's walls, some
         /// stretches steep and some nearly flat, never steeper than ~38 degrees) to a big room in the Deeprock. Each
@@ -795,11 +842,8 @@ namespace ShaftAttack
         /// some break into it.) Floors are flattened so you can run and slide along them. Everything comes from
         /// MatchSeed, so every player builds the same caves.
         /// </summary>
-        private float[] BuildCaves(float[] heights)
+        private string BuildCaves(float[] heights, float[] grid)
         {
-            System.Diagnostics.Stopwatch cw = System.Diagnostics.Stopwatch.StartNew();
-            cavePaths.Clear();
-            caveKinds.Clear();
             caveRng = (uint)MatchSeed * 2654435761u ^ 0x9e3779b9u;
             if (caveRng == 0u) caveRng = 1u;
 
@@ -813,7 +857,7 @@ namespace ShaftAttack
             int mains = 0, links = 0, branches = 0;
             float metres = 0f;
 
-            for (int c = 0; c < caveCount; c++)
+            for (int c = 0; carveCaves && c < caveCount; c++)
             {
                 // ---- how big this system is: its usual width, from narrow to huge (more narrow-to-medium ones than huge)
                 float size = CaveRand();
@@ -949,25 +993,42 @@ namespace ShaftAttack
                     }
             }
 
-            // ---- carve every passage into one field, in parallel: each worker takes its own slab of the world (along
-            // z), so no two ever write the same sample
-            float[] field = new float[density.Length];
-            for (int i = 0; i < field.Length; i++) field[i] = 99f;
+            // ---- ravines (12-03): tall narrow cracks that run mostly level for 50-110 m. Some open at the ground (another
+            // way in from the top), the rest are deep down, found by digging or through the other caves
+            int ravines = 0, openRavines = 0;
+            float rhLo = Mathf.Max(3f, Mathf.Min(ravineDepth.x, ravineDepth.y)), rhHi = Mathf.Max(rhLo, Mathf.Max(ravineDepth.x, ravineDepth.y));
+            float rwLo = Mathf.Max(2f, Mathf.Min(ravineWidth.x, ravineWidth.y)), rwHi = Mathf.Max(rwLo, Mathf.Max(ravineWidth.x, ravineWidth.y));
+            for (int v = 0; v < ravineCount; v++)
+            {
+                bool open = CaveRand() < ravineSurfaceChance;
+                float halfH = CaveRand(rhLo, rhHi);
+                float halfW = CaveRand(rwLo, rwHi) * 0.5f;
+                for (int tries = 0; tries < 12; tries++)
+                {
+                    CaveNode[] rv = PlanRavine(open, halfH, halfW, heights, clear, worldX, worldZ);
+                    if (rv == null) continue;
+                    AddCavePath(rv, 3, ref metres);
+                    ravines++;
+                    if (open) openRavines++;
+                    break;
+                }
+            }
+
+            // ---- carve every passage into the cave grid, in parallel: each worker takes its own slab of it (along z), so
+            // no two ever write the same point
             List<CaveNode> segA = new List<CaveNode>(), segB = new List<CaveNode>();
             foreach (CaveNode[] n in cavePaths)
                 for (int k = 1; k < n.Length; k++) { segA.Add(n[k - 1]); segB.Add(n[k]); }
             int slabs = Mathf.Clamp(System.Environment.ProcessorCount * 2, 2, 32);
-            int per = Mathf.CeilToInt(sz / (float)slabs);
+            int per = Mathf.CeilToInt(cgz / (float)slabs);
             System.Threading.Tasks.Parallel.For(0, slabs, slab =>
             {
-                int zLo = slab * per, zHi = Mathf.Min(sz - 1, zLo + per - 1);
-                for (int i = 0; i < segA.Count; i++) CarveCaveSegment(field, segA[i], segB[i], zLo, zHi);
+                int zLo = slab * per, zHi = Mathf.Min(cgz - 1, zLo + per - 1);
+                for (int i = 0; i < segA.Count; i++) CarveCaveSegment(grid, segA[i], segB[i], zLo, zHi);
             });
-            CaveMs = (float)cw.Elapsed.TotalMilliseconds;
-            CaveSummary = mains + " caves (" + (carveArena ? links + " into the arena, " : "") + branches + " side passages), " +
-                          metres.ToString("0") + " m of passages (" + segA.Count + " pieces), laid out and carved in " +
-                          CaveMs.ToString("0") + " ms";
-            return field;
+            return mains + " caves from the ground (" + (carveArena ? links + " into the arena, " : "") + branches +
+                   " side passages), " + ravines + " ravines (" + openRavines + " open at the ground), " +
+                   metres.ToString("0") + " m of passages (" + segA.Count + " pieces)";
         }
 
         /// <summary>
@@ -1092,39 +1153,458 @@ namespace ShaftAttack
         }
 
         /// <summary>
-        /// One stretch of passage into the field, only the samples between zLo and zHi (one worker's slab): a tube from a
-        /// to b whose width blends between theirs, its height caveHeight of its width, the bottom filled in to a flat
-        /// floor (caveFlatFloor). Only the samples near it are touched. Runs on worker threads: plain maths only.
+        /// One stretch of passage into the cave grid (a point every 1 m), only the points between zLo and zHi (one
+        /// worker's slab): a tube from a to b whose width and height blend between theirs, the bottom filled in to a
+        /// flat floor. A passage is caveHeight as tall as it's wide with a caveFlatFloor floor, unless its nodes say
+        /// otherwise (ravines: far taller than wide). Only the points near it are touched. Runs on worker threads:
+        /// plain maths only.
         /// </summary>
-        private void CarveCaveSegment(float[] field, CaveNode a, CaveNode b, int zLo, int zHi)
+        private void CarveCaveSegment(float[] grid, CaveNode a, CaveNode b, int zLo, int zHi)
         {
-            float rm = Mathf.Max(a.r, b.r), pad = rm + 1.5f;
-            float below0 = rm * caveHeight * (1f - caveFlatFloor) + 1.5f, above = rm * caveHeight + 1.5f;
-            Vector3 lo = Vector3.Min(a.p, b.p) - new Vector3(pad, below0, pad), hi = Vector3.Max(a.p, b.p) + new Vector3(pad, above, pad);
-            int z0 = Mathf.Max(Mathf.Max(1, zLo), Mathf.FloorToInt(lo.z / voxelSize));
-            int z1 = Mathf.Min(Mathf.Min(sz - 2, zHi), Mathf.CeilToInt(hi.z / voxelSize));
+            float cs = voxelSize * 2f;
+            float ha = a.h > 0f ? a.h : a.r * caveHeight, hb = b.h > 0f ? b.h : b.r * caveHeight;
+            float fa = a.h > 0f ? a.flat : caveFlatFloor, fb = b.h > 0f ? b.flat : caveFlatFloor;
+            float padR = Mathf.Max(a.r, b.r) + 2f, padH = Mathf.Max(ha, hb) + 2f;
+            Vector3 lo = Vector3.Min(a.p, b.p) - new Vector3(padR, padH, padR);
+            Vector3 hi = Vector3.Max(a.p, b.p) + new Vector3(padR, padH, padR);
+            int z0 = Mathf.Max(Mathf.Max(0, zLo), Mathf.FloorToInt(lo.z / cs));
+            int z1 = Mathf.Min(Mathf.Min(cgz - 1, zHi), Mathf.CeilToInt(hi.z / cs));
             if (z0 > z1) return;
-            int x0 = Mathf.Max(1, Mathf.FloorToInt(lo.x / voxelSize)), x1 = Mathf.Min(sx - 2, Mathf.CeilToInt(hi.x / voxelSize));
-            int y0 = Mathf.Max(1, Mathf.FloorToInt(lo.y / voxelSize)), y1 = Mathf.Min(sy - 2, Mathf.CeilToInt(hi.y / voxelSize));
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(lo.x / cs)), x1 = Mathf.Min(cgx - 1, Mathf.CeilToInt(hi.x / cs));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt(lo.y / cs)), y1 = Mathf.Min(cgy - 1, Mathf.CeilToInt(hi.y / cs));
             Vector3 ab = b.p - a.p;
             float len2 = Mathf.Max(1e-6f, ab.sqrMagnitude);
-            float invH = 1f / Mathf.Max(0.2f, caveHeight);
-            float below = caveHeight * (1f - caveFlatFloor);    // the floor sits this share of the width below the middle
             for (int z = z0; z <= z1; z++)
             for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
-                float px = x * voxelSize, py = y * voxelSize, pz = z * voxelSize;
+                float px = x * cs, py = y * cs, pz = z * cs;
                 float t = ((px - a.p.x) * ab.x + (py - a.p.y) * ab.y + (pz - a.p.z) * ab.z) / len2;
                 t = t < 0f ? 0f : (t > 1f ? 1f : t);
                 float cx = a.p.x + ab.x * t, cy = a.p.y + ab.y * t, cz = a.p.z + ab.z * t;
-                float r = a.r + (b.r - a.r) * t;
-                float dx = px - cx, dy = (py - cy) * invH, dz = pz - cz;
-                float d = Mathf.Sqrt(dx * dx + dy * dy + dz * dz) - r;
-                float floor = (cy - r * below) - py;           // > 0 under the floor
+                float r = Mathf.Max(0.05f, a.r + (b.r - a.r) * t);
+                float h = Mathf.Max(0.05f, ha + (hb - ha) * t);
+                float flat = fa + (fb - fa) * t;
+                float dx = px - cx, dy = py - cy, dz = pz - cz;
+                // distance to the edge of an ellipse r wide and h tall (a close guess, exact on its edge)
+                float q2 = (dx * dx + dz * dz) / (r * r), w2 = dy * dy / (h * h);
+                float k0 = Mathf.Sqrt(q2 + w2);
+                float k1 = Mathf.Sqrt(q2 / (r * r) + w2 / (h * h));
+                float d = k1 > 1e-6f ? k0 * (k0 - 1f) / k1 : -Mathf.Min(r, h);
+                float floor = (cy - h * (1f - flat)) - py;        // > 0 under the floor
                 if (floor > d) d = floor;
-                int i = x + sx * (y + sy * z);
-                if (d < field[i]) field[i] = d;
+                int i = x + cgx * (y + cgy * z);
+                if (d < grid[i]) grid[i] = d;
+            }
+        }
+
+        // ------------------------------------------------------------------ Minecraft-style caves (12-03)
+
+        /// <summary>
+        /// All of this match's caves as one grid to merge into the rock (negative = inside a cave, roughly metres from its
+        /// wall), or null if there are none. A point every other sample (1 m): the caves are metres across, so that's
+        /// plenty, and it's 1/8 of the work and memory (the noise caves fill the whole world). The samples in between read
+        /// the average of the points around them (CaveAt). First the noise caves (caverns with pillars, winding tunnels),
+        /// then the caves from the ground and the ravines are carved into it (BuildCaves), then rock left floating in the
+        /// caves is removed (RemoveCaveIslands).
+        /// </summary>
+        private float[] BuildCaveGrid(float[] heights)
+        {
+            System.Diagnostics.Stopwatch cw = System.Diagnostics.Stopwatch.StartNew();
+            cavePaths.Clear();
+            caveKinds.Clear();
+            NoiseCaveShare = 0f;
+            CaveMs = 0f;
+            bool anyPaths = (carveCaves && caveCount > 0) || ravineCount > 0;
+            if (!noiseCaves && !anyPaths)
+            {
+                CaveSummary = "no caves";
+                return null;
+            }
+
+            cgx = sx / 2 + 1;
+            cgy = sy / 2 + 1;
+            cgz = sz / 2 + 1;
+            float[] grid = new float[cgx * cgy * cgz];
+            string noiseInfo;
+            if (noiseCaves) noiseInfo = BuildNoiseCaves(grid, heights);
+            else
+            {
+                for (int i = 0; i < grid.Length; i++) grid[i] = 99f;
+                noiseInfo = "no noise caves";
+            }
+            float noiseMs = (float)cw.Elapsed.TotalMilliseconds;
+
+            string pathInfo = BuildCaves(heights, grid);
+            float pathMs = (float)cw.Elapsed.TotalMilliseconds - noiseMs;
+
+            string islandInfo = "";
+            if (removeCaveIslands)
+            {
+                int pieces, points;
+                RemoveCaveIslands(grid, heights, out pieces, out points);
+                float cs = voxelSize * 2f;
+                islandInfo = "; " + pieces + " floating bits of rock removed (" + (points * cs * cs * cs).ToString("0") + " m3)";
+            }
+            CaveMs = (float)cw.Elapsed.TotalMilliseconds;
+            CaveSummary = noiseInfo + "; " + pathInfo + islandInfo + "; worked out in " + CaveMs.ToString("0") + " ms (noise " +
+                          noiseMs.ToString("0") + ", passages " + pathMs.ToString("0") + ")";
+            return grid;
+        }
+
+        /// <summary>The cave grid at a sample: its grid point, or the average of the 2, 4 or 8 points around it (the same
+        /// as blending between them: a sample is on a point or halfway between two along each axis).</summary>
+        private float CaveAt(float[] grid, int x, int y, int z)
+        {
+            int i = (x >> 1) + cgx * ((y >> 1) + cgy * (z >> 1));
+            int ox = x & 1, oy = (y & 1) * cgx, oz = (z & 1) * cgx * cgy;
+            if ((ox | oy | oz) == 0) return grid[i];
+            return (grid[i] + grid[i + ox] + grid[i + oy] + grid[i + ox + oy] +
+                    grid[i + oz] + grid[i + ox + oz] + grid[i + oy + oz] + grid[i + ox + oy + oz]) * 0.125f;
+        }
+
+        /// <summary>
+        /// Caverns with pillars and long winding tunnels all through the rock, from 3D noise the way Minecraft makes its
+        /// caves (CaveNoise), written into the grid as roughly the distance to the nearest cave wall in metres (negative
+        /// inside). Caverns: where a slow, flattened noise rises over a level that's lower deeper down and lower in some
+        /// parts of the world than others (so some parts are riddled with caverns and others are nearly solid). Pillars:
+        /// where a thin, tall noise is high, the cavern is filled back in. Tunnels: where two noises are both near zero
+        /// (two bent sheets meet along a winding line), as wide as a third noise says, and only where a fourth, slow one
+        /// lets them (so they come and go). Together they make one big network with a few small pockets off it. Solid
+        /// rock is kept under the ground (caveCrust, then the caves fade in over 10 m), above the floor that can't be dug
+        /// and along the world's walls. Runs on worker threads (z slices). Returns one line for the Console.
+        /// </summary>
+        private string BuildNoiseCaves(float[] grid, float[] heights)
+        {
+            int seed = MatchSeed * 31;
+            float cs = voxelSize * 2f;
+            float worldX = (sx - 1) * voxelSize, worldZ = (sz - 1) * voxelSize;
+
+            bool caverns = cavernAmount > 0.001f;
+            float cavXZ = Mathf.Max(4f, cavernSize.x), cavY = Mathf.Max(2f, cavernSize.y);
+            float cavK = 0.58f * cavXZ;                                     // turns the noise into about metres
+            float cavBase = 0.5f - 0.36f * Mathf.Clamp01(cavernAmount);
+            const float regXZ = 110f, regY = 82.5f;
+            bool pillars = caverns && pillarAmount > 0.001f;
+            float pilW = Mathf.Max(1f, pillarWidth);
+            float pilT = 0.6f - 0.4f * Mathf.Clamp01(pillarAmount);
+
+            bool tunnels = tunnelAmount > 0.001f;
+            float rarT = 0.3f - 0.7f * Mathf.Clamp01(tunnelAmount);
+            float tr0 = Mathf.Max(0.5f, Mathf.Min(tunnelWidth.x, tunnelWidth.y) * 0.5f);
+            float tr1 = Mathf.Max(tr0, Mathf.Max(tunnelWidth.x, tunnelWidth.y) * 0.5f);
+            // how fast each of the two sheet noises changes per metre, so noise / g is about metres from its sheet
+            float g1 = 1.2f * Mathf.Sqrt(2f / (40f * 40f) + 1f / (13f * 13f)) / Mathf.Sqrt(3f);
+            float g2 = 1.2f * Mathf.Sqrt(2f / (32f * 32f) + 1f / (64f * 64f)) / Mathf.Sqrt(3f);
+
+            float crust = Mathf.Max(0f, caveCrust);
+            const float fade = 10f, wallFade = 5f;
+            float bottom = minDigHeight + 5f;
+            float deepNorm = 1f / Mathf.Max(1f, surfaceHeight);
+
+            long[] airPer = new long[cgz], allPer = new long[cgz];
+            System.Threading.Tasks.Parallel.For(0, cgz, k =>
+            {
+                long air = 0, all = 0;
+                float pz = k * cs;
+                int hz = Mathf.Min(sz - 1, k * 2);
+                float wz = Mathf.Min(pz, worldZ - pz);
+                for (int j = 0; j < cgy; j++)
+                {
+                    float py = j * cs;
+                    for (int i = 0; i < cgx; i++)
+                    {
+                        float px = i * cs;
+                        float dep = heights[Mathf.Min(sx - 1, i * 2) + sx * hz] - py;
+                        float wall = Mathf.Min(wz, Mathf.Min(px, worldX - px));
+                        float pen = Mathf.Max(0f, (crust + fade - dep) / fade) * 8f + Mathf.Max(0f, (bottom - py) / 3f) * 8f +
+                                    Mathf.Max(0f, (wallFade - wall) / wallFade) * 8f;
+                        int idx = i + cgx * (j + cgy * k);
+                        if (pen >= 8f)
+                        {
+                            grid[idx] = pen;                                // the crust, the bottom, the walls: solid
+                            continue;
+                        }
+
+                        float dc = 99f;
+                        if (caverns)
+                        {
+                            float n = CaveNoise.Fbm(px / cavXZ, py / cavY, pz / cavXZ, seed + 1, 2);
+                            float reg = CaveNoise.Noise(px / regXZ, py / regY, pz / regXZ, seed + 2);
+                            float level = cavBase - 0.08f * Mathf.Clamp01(dep * deepNorm) - 0.18f * reg;
+                            dc = (level - n) * cavK;
+                            if (pillars && dc < 2f)
+                            {
+                                float pd = (CaveNoise.Noise(px / pilW, py / 40f, pz / pilW, seed + 3) - pilT) * pilW;
+                                if (pd > dc) dc = pd;
+                            }
+                        }
+
+                        float dt = 99f;
+                        if (tunnels)
+                        {
+                            float rar = CaveNoise.Noise(px / 64f, py / 48f, pz / 64f, seed + 7);
+                            float rp = Mathf.Max(0f, rarT - rar) * 40f;
+                            if (rp < 5f)
+                            {
+                                float s1 = CaveNoise.Noise(px / 40f, py / 13f, pz / 40f, seed + 4) / g1;
+                                float s2 = CaveNoise.Noise(px / 32f, py / 64f, pz / 32f, seed + 5) / g2;
+                                float rn = CaveNoise.Noise(px / 24f, py / 24f, pz / 24f, seed + 6);
+                                float r = tr0 + (tr1 - tr0) * Mathf.Clamp01(rn + 0.5f);
+                                dt = Mathf.Sqrt(s1 * s1 + s2 * s2) - r + rp;
+                            }
+                            else dt = rp - tr1;                             // tunnels aren't let through here
+                        }
+
+                        float v = (dc < dt ? dc : dt) + pen;
+                        grid[idx] = v;
+                        if (dep > crust + fade && py > bottom + 3f && wall > wallFade)
+                        {
+                            all++;
+                            if (v < 0f) air++;
+                        }
+                    }
+                }
+                airPer[k] = air;
+                allPer[k] = all;
+            });
+            long airSum = 0, allSum = 0;
+            for (int k = 0; k < cgz; k++) { airSum += airPer[k]; allSum += allPer[k]; }
+            NoiseCaveShare = allSum > 0 ? (float)airSum / allSum : 0f;
+            return "caverns and tunnels hollow out " + (NoiseCaveShare * 100f).ToString("0.0") + "% of the deep rock";
+        }
+
+        /// <summary>
+        /// Rock the caves have cut off from everything (a lump in a cavern, a broken bit of pillar) would hang in the air,
+        /// so it's taken out: a flood fill through the grid's rock from the world's walls and floor, and rock it can't
+        /// reach becomes cave. On the grid only, so a sliver thinner than about 1 m can still be left (the floating-rock
+        /// check after a dig catches those when someone digs next to them).
+        /// </summary>
+        private void RemoveCaveIslands(float[] grid, float[] heights, out int pieces, out int points)
+        {
+            float cs = voxelSize * 2f;
+            int count = grid.Length, layer = cgx * cgy;
+            byte[] state = new byte[count];                     // 0 = air, 1 = rock not reached yet, 2 = reached, 3 = removed
+            System.Threading.Tasks.Parallel.For(0, cgz, k =>
+            {
+                int hz = Mathf.Min(sz - 1, k * 2);
+                for (int j = 0; j < cgy; j++)
+                {
+                    float py = j * cs;
+                    for (int i = 0; i < cgx; i++)
+                    {
+                        int idx = i + cgx * (j + cgy * k);
+                        state[idx] = (byte)(grid[idx] > 0f && py < heights[Mathf.Min(sx - 1, i * 2) + sx * hz] ? 1 : 0);
+                    }
+                }
+            });
+
+            int[] queue = new int[count];
+            int head = 0, tail = 0;
+            for (int k = 0; k < cgz; k++)
+            for (int j = 0; j < cgy; j++)
+            for (int i = 0; i < cgx; i++)
+            {
+                if (i != 0 && j != 0 && k != 0 && i != cgx - 1 && k != cgz - 1) continue;   // the walls and the floor
+                int idx = i + cgx * (j + cgy * k);
+                if (state[idx] != 1) continue;
+                state[idx] = 2;
+                queue[tail++] = idx;
+            }
+            while (head < tail)
+            {
+                int idx = queue[head++];
+                int i = idx % cgx, t = idx / cgx, j = t % cgy, k = t / cgy;
+                if (i > 0 && state[idx - 1] == 1) { state[idx - 1] = 2; queue[tail++] = idx - 1; }
+                if (i < cgx - 1 && state[idx + 1] == 1) { state[idx + 1] = 2; queue[tail++] = idx + 1; }
+                if (j > 0 && state[idx - cgx] == 1) { state[idx - cgx] = 2; queue[tail++] = idx - cgx; }
+                if (j < cgy - 1 && state[idx + cgx] == 1) { state[idx + cgx] = 2; queue[tail++] = idx + cgx; }
+                if (k > 0 && state[idx - layer] == 1) { state[idx - layer] = 2; queue[tail++] = idx - layer; }
+                if (k < cgz - 1 && state[idx + layer] == 1) { state[idx + layer] = 2; queue[tail++] = idx + layer; }
+            }
+
+            // whatever's left is floating: each piece becomes cave
+            pieces = 0;
+            points = 0;
+            for (int start = 0; start < count; start++)
+            {
+                if (state[start] != 1) continue;
+                pieces++;
+                head = 0;
+                tail = 0;
+                state[start] = 3;
+                queue[tail++] = start;
+                while (head < tail)
+                {
+                    int idx = queue[head++];
+                    grid[idx] = -1f;
+                    points++;
+                    int i = idx % cgx, t = idx / cgx, j = t % cgy, k = t / cgy;
+                    if (i > 0 && state[idx - 1] == 1) { state[idx - 1] = 3; queue[tail++] = idx - 1; }
+                    if (i < cgx - 1 && state[idx + 1] == 1) { state[idx + 1] = 3; queue[tail++] = idx + 1; }
+                    if (j > 0 && state[idx - cgx] == 1) { state[idx - cgx] = 3; queue[tail++] = idx - cgx; }
+                    if (j < cgy - 1 && state[idx + cgx] == 1) { state[idx + cgx] = 3; queue[tail++] = idx + cgx; }
+                    if (k > 0 && state[idx - layer] == 1) { state[idx - layer] = 3; queue[tail++] = idx - layer; }
+                    if (k < cgz - 1 && state[idx + layer] == 1) { state[idx + layer] = 3; queue[tail++] = idx + layer; }
+                }
+            }
+        }
+
+        /// <summary>
+        /// One ravine (12-03): a crack 50-110 m long that wanders across the world in 10 m steps (turning a little each
+        /// time, steering off the walls), mostly level. An open one runs just under the ground so its top breaks through
+        /// (and keeps away from the players); a closed one sits anywhere between the bottom and the crust. Null if this
+        /// try doesn't fit.
+        /// </summary>
+        private CaveNode[] PlanRavine(bool open, float halfH, float halfW, float[] heights, List<Vector2> clear,
+                                      float worldX, float worldZ)
+        {
+            const float flat = 0.12f, step = 10f;
+            float edge = 5f + halfW;
+            float roof = Mathf.Max(caveCrust, 6f);
+            Vector2 middle = new Vector2(worldX, worldZ) * 0.5f;
+            Vector2 at = new Vector2(CaveRand(edge, worldX - edge), CaveRand(edge, worldZ - edge));
+            float heading = CaveRand(0f, Mathf.PI * 2f);
+            int steps = Mathf.Max(3, Mathf.CeilToInt(CaveRand(50f, 110f) / step));
+            float lowest = minDigHeight + 2f + halfH * 1.2f * (1f - flat);
+            float y = 0f;
+            if (!open)
+            {
+                float highest = GroundAt(heights, at) - roof - halfH;
+                y = highest > lowest ? CaveRand(lowest, highest) : lowest;
+            }
+            List<Vector3> ctrl = new List<Vector3>();
+            for (int k = 0; k <= steps; k++)
+            {
+                if (k > 0)
+                {
+                    heading += CaveRand(-0.35f, 0.35f);
+                    for (int s = 0; s < 10; s++)                // steer off the walls, toward the middle
+                    {
+                        Vector2 ahead = at + new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) * step;
+                        if (InsideWorld(ahead, edge, worldX, worldZ)) break;
+                        Vector2 toMid = middle - at;
+                        heading = Mathf.LerpAngle(heading * Mathf.Rad2Deg, Mathf.Atan2(toMid.y, toMid.x) * Mathf.Rad2Deg, 0.35f) *
+                                  Mathf.Deg2Rad;
+                    }
+                    at = ClampToWorld(at + new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) * step, edge, worldX, worldZ);
+                    if (!open) y += CaveRand(-1.5f, 1.5f);
+                }
+                if (open && !FarFromAll(at, clear, caveKeepClear + halfW + 2f)) return null;
+                float ground = GroundAt(heights, at);
+                float cy = open ? ground - 0.6f * halfH : Mathf.Min(y, ground - roof - halfH);
+                ctrl.Add(new Vector3(at.x, Mathf.Max(cy, lowest), at.y));
+            }
+            return RavineNodes(ctrl, halfW, halfH, flat, worldX, worldZ);
+        }
+
+        /// <summary>
+        /// A ravine's nodes: a smooth line through its control points (Catmull-Rom, a node every 1.5 m), narrower and
+        /// shorter toward both ends (a crack that closes up rather than a tube that stops), its width and height wandering
+        /// along it. The floor is filled in a little (flat) and kept above the floor that can't be dug.
+        /// </summary>
+        private CaveNode[] RavineNodes(List<Vector3> ctrl, float halfW, float halfH, float flat, float worldX, float worldZ)
+        {
+            List<Vector3> pts = new List<Vector3>();
+            for (int i = 0; i < ctrl.Count - 1; i++)
+            {
+                Vector3 p0 = ctrl[Mathf.Max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Mathf.Min(ctrl.Count - 1, i + 2)];
+                int n = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 1.5f));
+                for (int k = 0; k < n; k++) pts.Add(CatmullRom(p0, p1, p2, p3, (float)k / n));
+            }
+            pts.Add(ctrl[ctrl.Count - 1]);
+            float[] along = new float[pts.Count];
+            for (int i = 1; i < pts.Count; i++) along[i] = along[i - 1] + Vector3.Distance(pts[i], pts[i - 1]);
+            float length = Mathf.Max(1f, along[pts.Count - 1]);
+            float phaseW = CaveRand(0f, 100f), phaseH = CaveRand(0f, 100f);
+
+            CaveNode[] nodes = new CaveNode[pts.Count];
+            for (int i = 0; i < pts.Count; i++)
+            {
+                float s = along[i];
+                float env = Mathf.Sqrt(Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Clamp01(s / length))));  // 0 at the ends
+                float r = Mathf.Max(0.6f, halfW * (0.35f + 0.65f * env) * (0.75f + 0.5f * Mathf.PerlinNoise(s * 0.06f, phaseW)));
+                float h = halfH * (0.3f + 0.7f * env) * (0.8f + 0.4f * Mathf.PerlinNoise(s * 0.04f, phaseH));
+                Vector2 q = ClampToWorld(new Vector2(pts[i].x, pts[i].z), 3f + r, worldX, worldZ);
+                float y = Mathf.Max(pts[i].y, minDigHeight + 2f + h * (1f - flat));
+                nodes[i] = new CaveNode { p = new Vector3(q.x, y, q.y), r = r, h = h, flat = flat };
+            }
+            return nodes;
+        }
+
+        /// <summary>
+        /// Which samples one dig's floating-rock fills have visited (sample index to fill id; 0 = not visited), as a
+        /// small hash table that's emptied for every dig instead of an int for every sample in the world. Main thread
+        /// only.
+        /// </summary>
+        private sealed class SampleMarks
+        {
+            private int[] keys = new int[1 << 14];
+            private int[] values = new int[1 << 14];
+            private int[] stamps = new int[1 << 14];   // a slot is in use when its stamp is the current one
+            private int stamp = 1;
+            private int count;
+
+            public void Clear()
+            {
+                count = 0;
+                stamp++;
+                if (stamp == int.MaxValue)
+                {
+                    System.Array.Clear(stamps, 0, stamps.Length);
+                    stamp = 1;
+                }
+            }
+
+            public int Get(int key)
+            {
+                int mask = keys.Length - 1;
+                int h = Mix(key) & mask;
+                while (stamps[h] == stamp)
+                {
+                    if (keys[h] == key) return values[h];
+                    h = (h + 1) & mask;
+                }
+                return 0;
+            }
+
+            public void Set(int key, int value)
+            {
+                if ((count + 1) * 2 > keys.Length) Grow();
+                int mask = keys.Length - 1;
+                int h = Mix(key) & mask;
+                while (stamps[h] == stamp)
+                {
+                    if (keys[h] == key) { values[h] = value; return; }
+                    h = (h + 1) & mask;
+                }
+                stamps[h] = stamp;
+                keys[h] = key;
+                values[h] = value;
+                count++;
+            }
+
+            private void Grow()
+            {
+                int[] oldKeys = keys, oldValues = values, oldStamps = stamps;
+                int oldStamp = stamp;
+                int size = keys.Length * 2;
+                keys = new int[size];
+                values = new int[size];
+                stamps = new int[size];
+                stamp = 1;
+                count = 0;
+                for (int i = 0; i < oldKeys.Length; i++)
+                    if (oldStamps[i] == oldStamp) Set(oldKeys[i], oldValues[i]);
+            }
+
+            private static int Mix(int key)
+            {
+                unchecked
+                {
+                    uint h = (uint)key * 0x9E3779B1u;
+                    return (int)(h ^ (h >> 15));
+                }
             }
         }
 
@@ -1244,10 +1724,12 @@ namespace ShaftAttack
 
         private void OnDrawGizmosSelected()
         {
-            // the caves' centre lines (orange = from the ground down, cyan = side passage, magenta = into the arena)
+            // the caves' centre lines (orange = from the ground down, cyan = side passage, magenta = into the arena,
+            // yellow = ravine)
             for (int i = 0; i < cavePaths.Count; i++)
             {
-                Gizmos.color = caveKinds[i] == 0 ? new Color(1f, 0.6f, 0.1f) : caveKinds[i] == 1 ? Color.cyan : Color.magenta;
+                Gizmos.color = caveKinds[i] == 0 ? new Color(1f, 0.6f, 0.1f) : caveKinds[i] == 1 ? Color.cyan :
+                               caveKinds[i] == 3 ? Color.yellow : Color.magenta;
                 CaveNode[] n = cavePaths[i];
                 for (int k = 1; k < n.Length; k++)
                     Gizmos.DrawLine(transform.TransformPoint(n[k - 1].p), transform.TransformPoint(n[k].p));
@@ -1255,28 +1737,70 @@ namespace ShaftAttack
             }
         }
 
+        /// <summary>
+        /// Makes the chunks the surface passes through (12-03: only those; at 270 m deep most of the world's 8704 chunks
+        /// are solid rock, and an empty chunk still cost a GameObject and two meshes). The rest are made when a dig
+        /// reaches them (MarkDirty).
+        /// </summary>
         private void BuildChunks()
         {
+            System.Diagnostics.Stopwatch kw = System.Diagnostics.Stopwatch.StartNew();
             chunks = new TerrainChunk[chunksX, chunksY, chunksZ];
-            float chunkWorld = cellsPerChunk * voxelSize;
             bakeList.Clear();
 
+            bool[] has = new bool[chunksX * chunksY * chunksZ];
+            System.Threading.Tasks.Parallel.For(0, chunksZ, cz =>
+            {
+                for (int cy = 0; cy < chunksY; cy++)
+                for (int cx = 0; cx < chunksX; cx++)
+                    has[cx + chunksX * (cy + chunksY * cz)] = ChunkHasSurface(cx, cy, cz);
+            });
+
+            int made = 0;
             for (int cz = 0; cz < chunksZ; cz++)
             for (int cy = 0; cy < chunksY; cy++)
             for (int cx = 0; cx < chunksX; cx++)
             {
-                GameObject go = new GameObject("Chunk " + cx + "_" + cy + "_" + cz);
-                go.layer = gameObject.layer;
-                go.transform.SetParent(transform, false);
-                go.transform.localPosition = new Vector3(cx, cy, cz) * chunkWorld;
-
-                TerrainChunk chunk = go.AddComponent<TerrainChunk>();
-                chunk.Init(this, cx, cy, cz);
+                if (!has[cx + chunksX * (cy + chunksY * cz)]) continue;
+                TerrainChunk chunk = MakeChunk(cx, cy, cz);
                 if (chunk.BuildMesh()) bakeList.Add(chunk);
-                chunks[cx, cy, cz] = chunk;
+                made++;
             }
+            ChunkObjects = made;
 
             BakeColliders(bakeList);
+            ChunkMs = (float)kw.Elapsed.TotalMilliseconds;
+        }
+
+        private TerrainChunk MakeChunk(int cx, int cy, int cz)
+        {
+            float chunkWorld = cellsPerChunk * voxelSize;
+            GameObject go = new GameObject("Chunk " + cx + "_" + cy + "_" + cz);
+            go.layer = gameObject.layer;
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(cx, cy, cz) * chunkWorld;
+
+            TerrainChunk chunk = go.AddComponent<TerrainChunk>();
+            chunk.Init(this, cx, cy, cz);
+            chunks[cx, cy, cz] = chunk;
+            return chunk;
+        }
+
+        /// <summary>Does the surface pass through this chunk? The same test as TerrainChunk.BuildMesh: its samples, plus
+        /// one more on each side, are neither all rock nor all air. Only reads, so it's safe on worker threads.</summary>
+        private bool ChunkHasSurface(int cx, int cy, int cz)
+        {
+            int n = cellsPerChunk, size = n + 2;
+            int x0 = cx * n - 1, y0 = cy * n - 1, z0 = cz * n - 1;
+            bool solid = false, air = false;
+            for (int z = z0; z < z0 + size; z++)
+            for (int y = y0; y < y0 + size; y++)
+            for (int x = x0; x < x0 + size; x++)
+            {
+                if (Sample(x, y, z) > 0f) solid = true; else air = true;
+                if (solid && air) return true;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ fracture fragments
@@ -1510,20 +2034,11 @@ namespace ShaftAttack
         /// </summary>
         private void RemoveFloatingRock(int x0, int y0, int z0, int x1, int y1, int z1)
         {
-            if (visitMark == null || visitMark.Length != density.Length)
-            {
-                visitMark = new int[density.Length];
-                markCounter = 0;
-            }
             if (floodQueue == null || floodQueue.Length < maxFloatingPieceSamples + 8)
                 floodQueue = new int[maxFloatingPieceSamples + 8];
 
-            if (markCounter > int.MaxValue - 1000000)
-            {
-                System.Array.Clear(visitMark, 0, visitMark.Length);
-                markCounter = 0;
-            }
-            int digBase = markCounter + 1;
+            marks.Clear();          // every fill of this dig gets its own id from 1; 0 = not visited this dig
+            markCounter = 0;
 
             x0 = Mathf.Max(1, x0); y0 = Mathf.Max(1, y0); z0 = Mathf.Max(1, z0);
             x1 = Mathf.Min(sx - 2, x1); y1 = Mathf.Min(sy - 2, y1); z1 = Mathf.Min(sz - 2, z1);
@@ -1534,19 +2049,19 @@ namespace ShaftAttack
             {
                 int i = x + sx * (y + sy * z);
                 if (density[i] <= 0f) continue;
-                if (visitMark[i] >= digBase) continue;
+                if (marks.Get(i) != 0) continue;
 
                 markCounter++;
-                FloodFrom(i, digBase, markCounter);
+                FloodFrom(i, markCounter);
             }
         }
 
-        private void FloodFrom(int start, int digBase, int id)
+        private void FloodFrom(int start, int id)
         {
             int layer = sx * sy;
             int head = 0, tail = 0;
             floodQueue[tail++] = start;
-            visitMark[start] = id;
+            marks.Set(start, id);
 
             bool supported = false;
             int minX = int.MaxValue, minY = int.MaxValue, minZ = int.MaxValue;
@@ -1584,12 +2099,12 @@ namespace ShaftAttack
 
                     if (density[j] <= 0f) continue;
 
-                    int mark = visitMark[j];
+                    int mark = marks.Get(j);
                     if (mark == id) continue;
-                    if (mark >= digBase) { supported = true; break; }
+                    if (mark != 0) { supported = true; break; }     // an earlier fill of this dig: it was supported
                     if (tail >= maxFloatingPieceSamples) { supported = true; break; }
 
-                    visitMark[j] = id;
+                    marks.Set(j, id);
                     floodQueue[tail++] = j;
                 }
             }
@@ -1627,7 +2142,15 @@ namespace ShaftAttack
             for (int cz = cz0; cz <= cz1; cz++)
             for (int cy = cy0; cy <= cy1; cy++)
             for (int cx = cx0; cx <= cx1; cx++)
-                dirty.Add(chunks[cx, cy, cz]);
+            {
+                TerrainChunk c = chunks[cx, cy, cz];
+                if (c == null)
+                {
+                    c = MakeChunk(cx, cy, cz);         // first dig into solid rock here
+                    ChunkObjects++;
+                }
+                dirty.Add(c);
+            }
         }
 
         private static int FloorDiv(int a, int b)
